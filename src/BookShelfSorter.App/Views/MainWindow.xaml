@@ -296,6 +296,7 @@
                 </TabItem>
             </TabControl>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <TextBlock Text="{Binding Version, Mode=OneTime}" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="12.5" Opacity="0.75" ToolTip="앱 버전" AutomationProperties.AutomationId="AppVersion" />
                 <ui:Button Content="장르 관리" Icon="{ui:SymbolIcon Tag24}" Appearance="Transparent" Click="OnGenres" ToolTip="장르와 서브 장르, 세부 장르를 추가하거나 지우고, 이름과 순서를 바꿉니다." AutomationProperties.Name="장르 관리" />
                 <ui:Button Content="설정" Icon="{ui:SymbolIcon Settings24}" Appearance="Transparent" Margin="6,0,0,0" Click="OnSettings" AutomationProperties.Name="설정" />
             </StackPanel>

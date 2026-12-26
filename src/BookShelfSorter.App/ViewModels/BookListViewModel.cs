@@ -783,6 +783,9 @@ public sealed partial class BookListViewModel : ObservableObject
 
     // ── 고른 책 삭제 (R82) ──
 
+    /// <summary>삭제 단추의 글. 여러 권을 골랐으면 몇 개인지 보여준다.</summary>
+    public string RemoveText => _selection.Count > 1 ? $"고른 책 {_selection.Count:N0}개 삭제" : "고른 책 삭제";
+
     private bool CanRemoveBooks => !IsSimulation && _selection.Count > 0 && !IsUpdating && _main.Execution?.CanRemoveDuplicates == true;
 
     [RelayCommand(CanExecute = nameof(CanRemoveBooks))]
@@ -800,21 +803,30 @@ public sealed partial class BookListViewModel : ObservableObject
             [되돌리기]로는 되살릴 수 없습니다. 필요하면 Windows 휴지통에서 복원하세요.
             """;
         if (!await _main.Confirm("고른 책을 휴지통으로 보낼까요?", text, "휴지통으로 보내기", "취소") || _main.Execution?.CanRemoveDuplicates != true) return;
+        await ShowRemovedAsync(await RemoveFilesAsync([.. chosen.Select(x => x.Book)]));
+    }
+
+    /// <summary>사용자가 확인한 파일을 휴지통으로 보낸다. 책장(R85)도 함께 쓴다.</summary>
+    public async Task<IReadOnlyList<(string Path, string? Reason)>> RemoveFilesAsync(IReadOnlyList<ScannedBook> files)
+    {
         IReadOnlyList<RemovedBook> results = [];
         await RunJobAsync(async progress =>
         {
-            results = await Task.Run(() => new BookRemover().Remove([.. chosen.Select(x => x.Book)], progress, _main.Closing));
-            return $"책 {results.Count(x => x.Reason is null):N0}개를 휴지통으로 보냈습니다";
+            results = await Task.Run(() => new BookRemover().Remove(files, progress, _main.Closing));
+            return $"파일 {results.Count(x => x.Reason is null):N0}개를 휴지통으로 보냈습니다";
         }, notify: false);
-        await ShowRemovedAsync([.. results.Select(x => (x.Book.FullPath, x.Reason))]);
+        return [.. results.Select(x => (x.Book.FullPath, x.Reason))];
     }
 
+    /// <summary>지우지 않은 파일과 이유. 모두 지웠으면 빈 글.</summary>
+    public static string DescribeKept(IReadOnlyList<(string Path, string? Reason)> results) => results.Where(x => x.Reason is not null).ToList() is { Count: > 0 } kept
+        ? $"{kept.Count:N0}개는 지우지 않았습니다. {string.Join(" / ", kept.Take(3).Select(x => $"{Path.GetFileName(x.Path)}: {x.Reason}"))}" : "";
+
     /// <summary>지운 책을 목록에서 빼고, 남은 책의 시리즈와 중복을 다시 계산한다.</summary>
-    private async Task ShowRemovedAsync(IReadOnlyList<(string Path, string? Reason)> results)
+    public async Task ShowRemovedAsync(IReadOnlyList<(string Path, string? Reason)> results)
     {
         var removed = results.Where(x => x.Reason is null).Select(x => x.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var kept = results.Where(x => x.Reason is not null).ToList();
-        if (kept.Count > 0) Message = $"{kept.Count:N0}개는 지우지 않았습니다. {string.Join(" / ", kept.Take(3).Select(x => $"{Path.GetFileName(x.Path)}: {x.Reason}"))}";
+        if (DescribeKept(results) is { Length: > 0 } kept) Message = kept;
         if (removed.Count == 0) return;
         _main.Simulation.MarkOutdated();
         if (Books.Count == 0) return;
@@ -988,6 +1000,7 @@ public sealed partial class BookListViewModel : ObservableObject
     {
         _selection = rows;
         HasSelection = rows.Count > 0;
+        OnPropertyChanged(nameof(RemoveText));
         RemoveBooksCommand.NotifyCanExecuteChanged();
         SelectedBook = rows.Count == 1 ? rows[0] : null;
         SelectionText = rows.Count > 1 ? $"{rows.Count:N0}개를 골랐습니다" : "";

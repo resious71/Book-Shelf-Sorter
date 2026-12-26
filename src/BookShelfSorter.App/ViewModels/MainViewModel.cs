@@ -22,6 +22,9 @@ public sealed record AppNotice(string Title, string Text, Action? OnClick = null
 /// <summary>두 탭이 함께 쓰는 폴더, 설정, 직접 수정한 분류를 관리한다(R58).</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
+    /// <summary>화면 오른쪽 위에 보여주는 버전(R86). Directory.Build.props의 값이 그대로 나온다.</summary>
+    public static string Version { get; } = $"v{typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
+
     private readonly SettingsStore _store;
     private readonly CorrectionStore _corrections;
     private readonly CancellationTokenSource _closing = new();

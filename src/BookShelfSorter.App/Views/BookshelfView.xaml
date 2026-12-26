@@ -173,6 +173,9 @@
                         </TextBlock>
                         <ItemsControl x:Name="Shelves" ItemsSource="{Binding Rows}" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel"
                                       ScrollViewer.CanContentScroll="True" Focusable="False" AutomationProperties.Name="책장">
+                            <ItemsControl.InputBindings>
+                                <KeyBinding Key="Delete" Command="{Binding RemoveCommand}" />
+                            </ItemsControl.InputBindings>
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.Template>
                                 <ControlTemplate TargetType="ItemsControl">
@@ -214,12 +217,14 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top">
                         <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}" Appearance="Transparent" Command="{Binding CloseDetailsCommand}" ToolTip="책 정보 닫기" AutomationProperties.Name="책 정보 닫기" />
-                        <TextBlock Text="책 정보" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ChosenText}" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.AutomationId="ShelfChosen" />
                     </DockPanel>
                     <UniformGrid DockPanel.Dock="Bottom" Rows="1" Margin="0,10,-6,0">
                         <ui:Button Content="열기" HorizontalAlignment="Stretch" Margin="0,0,6,0" Command="{Binding OpenFileCommand}" ToolTip="기본 프로그램으로 책을 엽니다." AutomationProperties.Name="책장 책 열기" />
                         <ui:Button Content="폴더" HorizontalAlignment="Stretch" Margin="0,0,6,0" Command="{Binding OpenFolderCommand}" ToolTip="탐색기에서 이 파일이 있는 폴더를 엽니다." AutomationProperties.Name="책장 책의 폴더 열기" />
                     </UniformGrid>
+                    <ui:Button DockPanel.Dock="Bottom" Content="{Binding RemoveText}" Icon="{ui:SymbolIcon Delete24}" HorizontalAlignment="Stretch" Margin="0,8,0,0" Command="{Binding RemoveCommand}"
+                               ToolTip="고른 책의 파일을 한 번 더 물은 뒤 휴지통으로 보냅니다. 시리즈도 고른 권만 지웁니다. Delete 키를 눌러도 됩니다." AutomationProperties.Name="책장 책 삭제" />
                     <!-- 다른 분류로 이동 (R83) -->
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                         <TextBlock Text="다른 분류로 이동" FontWeight="SemiBold" FontSize="12.5" Margin="2,0,0,5" Foreground="{DynamicResource TargetInk}" />
@@ -230,7 +235,7 @@
                         <ComboBox Margin="0,6,0,0" ItemsSource="{Binding Picker.Details}" SelectedItem="{Binding Picker.Detail}" AutomationProperties.Name="옮길 세부 장르" ToolTip="세부 장르" />
                         <TextBlock Text="{Binding MoveScope}" Style="{StaticResource OptionalHint}" TextWrapping="Wrap" Margin="0,6,0,0" AutomationProperties.AutomationId="MoveScope" />
                         <ui:Button Content="이 분류로 이동" Appearance="Primary" HorizontalAlignment="Stretch" Margin="0,8,0,0" Command="{Binding MoveCommand}"
-                                   ToolTip="옮길 위치를 보여주고 한 번 더 묻습니다. 여러 권은 Ctrl을 누르고 고릅니다." AutomationProperties.Name="이 분류로 이동" />
+                                   ToolTip="옮길 위치를 보여주고 한 번 더 묻습니다. 여러 권은 Ctrl이나 Shift를 누르고 고릅니다." AutomationProperties.Name="이 분류로 이동" />
                     </StackPanel>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
                         <StackPanel>

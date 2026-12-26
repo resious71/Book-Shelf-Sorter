@@ -73,7 +73,7 @@ function Row($n,$grid=(In $root DataGrid '책 목록')){Find-In $grid $n}
 function Item($list,$n){Find-In $list $n}
 function Type-In($r,$n,$v){(In $r Edit $n).GetCurrentPattern($ValueP::Pattern).SetValue($v);Start-Sleep -Milliseconds 500}
 function Combo($r,$n,$v){$c=In $r ComboBox $n;$e=$c.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern);$e.Expand();Start-Sleep -Milliseconds 400;$ok=$false
- for($n=0;$n -lt 10 -and -not $ok;$n++){if($n){Start-Sleep -Milliseconds 300}
+ for($n=0;$n -lt 10 -and -not $ok;$n++){if($n){if($e.Current.ExpandCollapseState -ne 'Expanded'){$e.Expand()};Start-Sleep -Milliseconds 300}
  foreach($x in $c.FindAll('Descendants',(Cond ControlType $CT::ListItem))){$t=$x.FindFirst('Descendants',(Cond ControlType $CT::Text));if($x.Current.Name -eq $v -or $t -and $t.Current.Name -eq $v){$x.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select();$ok=$true;break}}}
  if(-not $ok){throw "고를 값이 없습니다: $v"};$e.Collapse();Start-Sleep -Milliseconds 300}
 function Wait-Status($re,$sec=20){$t=[Diagnostics.Stopwatch]::StartNew();while((Id $root 'StatusText').Current.Name -notmatch $re){if($t.Elapsed.TotalSeconds -gt $sec){throw "기다리던 상태가 아닙니다: $re / $((Id $root 'StatusText').Current.Name)"};Start-Sleep -Milliseconds 150};Start-Sleep -Milliseconds 900}

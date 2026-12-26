@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Input;
 using System.Windows.Media;
 using BookShelfSorter.Core.Library;
+using BookShelfSorter.Core.Models;
 using BookShelfSorter.Core.Planning;
 using BookShelfSorter.Core.Progress;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BookShelfSorter.App.ViewModels;
 
-/// <summary>책장 탭(R75). 사용자가 고른 책을 다른 분류로 옮길 때(R83) 말고는 고른 폴더의 책을 읽기만 한다.</summary>
+/// <summary>책장 탭(R75). 사용자가 고른 책을 다른 분류로 옮기거나(R83) 지울 때(R85) 말고는 고른 폴더의 책을 읽기만 한다.</summary>
 public sealed partial class BookshelfViewModel : ObservableObject
 {
     private readonly MainViewModel main;
@@ -337,9 +338,20 @@ public sealed partial class BookshelfViewModel : ObservableObject
         foreach (var cell in row.Cells) cell.Hide();
     }
 
-    /// <summary>책을 고른다. Ctrl을 누르고 있으면 고른 책에 더하거나 뺀다.</summary>
+    /// <summary>책을 고른다. Ctrl을 누르고 있으면 고른 책에 더하거나 빼고, Shift를 누르고 있으면 마지막에 고른 책부터 이어서 고른다.</summary>
     [RelayCommand]
-    private void Select(ShelfCell cell) => Choose((Keyboard.Modifiers & ModifierKeys.Control) == 0 ? [cell] : _chosen.Contains(cell) ? [.. _chosen.Where(x => x != cell)] : [.. _chosen, cell]);
+    private void Select(ShelfCell cell)
+    {
+        var from = Selected is null ? -1 : _shown.IndexOf(Selected);
+        var to = _shown.IndexOf(cell);
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 && from >= 0 && to >= 0)
+        {
+            var range = _shown.GetRange(Math.Min(from, to), Math.Abs(from - to) + 1);
+            Choose([.. _chosen.Except(range), .. range.Where(x => x != cell), cell]);
+        }
+        else if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) Choose(_chosen.Contains(cell) ? [.. _chosen.Where(x => x != cell)] : [.. _chosen, cell]);
+        else Choose([cell]);
+    }
 
     private IReadOnlyList<ShelfCell> _chosen = [];
 
@@ -350,7 +362,11 @@ public sealed partial class BookshelfViewModel : ObservableObject
         var isSame = _chosen.SequenceEqual(cells);
         _chosen = cells;
         Selected = cells.LastOrDefault();
-        if (!isSame) LoadPicker();
+        if (isSame) return;
+        OnPropertyChanged(nameof(ChosenText));
+        OnPropertyChanged(nameof(RemoveText));
+        RemoveCommand.NotifyCanExecuteChanged();
+        LoadPicker();
     }
 
     [RelayCommand]
@@ -394,6 +410,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
     public void OnExecutionChanged()
     {
         MoveCommand.NotifyCanExecuteChanged();
+        RemoveCommand.NotifyCanExecuteChanged();
         UndoMoveCommand.NotifyCanExecuteChanged();
     }
 
@@ -454,6 +471,36 @@ public sealed partial class BookshelfViewModel : ObservableObject
     /// <summary>방금 옮긴 책을 되돌린다. 실제 작업 탭의 [되돌리기]와 같다.</summary>
     [RelayCommand(CanExecute = nameof(CanUndoNow))]
     private Task UndoMoveAsync() => main.Execution.UndoCommand.ExecuteAsync(null);
+
+    // ── 고른 책 삭제 (R85) ──
+
+    /// <summary>책 정보의 제목. 여러 권을 골랐으면 몇 권인지 보여준다.</summary>
+    public string ChosenText => _chosen.Count > 1 ? $"{_chosen.Count:N0}권 고름" : "책 정보";
+    public string RemoveText => _chosen.Count > 1 ? $"고른 책 {_chosen.Count:N0}권 삭제" : "이 책 삭제";
+
+    private bool CanRemove => _chosen.Count > 0 && main.Execution?.CanRemoveDuplicates == true;
+
+    [RelayCommand(CanExecute = nameof(CanRemove))]
+    private async Task RemoveAsync()
+    {
+        Notice = "";
+        List<ShelfBook> books = [.. _chosen.Select(x => x.Book)];
+        List<ScannedBook> files = [.. books.SelectMany(x => x.Files).Select(x => x.File)];
+        var names = books.Take(5).Select(x => $"· {x.Title} ({x.Formats})").ToList();
+        if (books.Count > names.Count) names.Add($"외 {books.Count - names.Count:N0}권");
+        var text = $"""
+            책 {books.Count:N0}권(파일 {files.Count:N0}개, {BookRow.FormatSize(files.Sum(x => x.Size))})을 지웁니다.
+
+            {string.Join(Environment.NewLine, names)}
+
+            [되돌리기]로는 되살릴 수 없습니다. 필요하면 Windows 휴지통에서 복원하세요.
+            """;
+        if (!await main.Confirm("고른 책을 휴지통으로 보낼까요?", text, "휴지통으로 보내기", "취소") || !CanRemove) return;
+        var results = await main.Work.RemoveFilesAsync(files);
+        CanUndoMove = false;
+        Notice = $"파일 {results.Count(x => x.Reason is null):N0}개를 휴지통으로 보냈습니다. {BookListViewModel.DescribeKept(results)}".TrimEnd();
+        await main.Work.ShowRemovedAsync(results);
+    }
 
     [RelayCommand]
     private void OpenFile(ShelfCell? cell) => Message = (cell ?? Selected) is { } book ? BookOpener.OpenFile(book.Book.Main.File.FullPath) : "";

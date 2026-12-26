@@ -59,7 +59,7 @@
             <CheckBox DockPanel.Dock="Right" Content="작업 중인 책 따라가기" IsChecked="{Binding IsFollowing}" MinWidth="0" Margin="12,0,0,0" VerticalAlignment="Center"
                       Visibility="{Binding Job.IsRunning, Converter={StaticResource VisibleIfTrue}}"
                       ToolTip="지금 처리하는 책이 보이도록 목록을 저절로 스크롤합니다. 직접 스크롤하거나 책을 고르면 꺼집니다." AutomationProperties.Name="작업 중인 책 따라가기" />
-            <ui:Button DockPanel.Dock="Right" Content="고른 책 삭제" Icon="{ui:SymbolIcon Delete24}" Margin="8,0,0,0" VerticalAlignment="Stretch" Command="{Binding RemoveBooksCommand}"
+            <ui:Button DockPanel.Dock="Right" Content="{Binding RemoveText}" Icon="{ui:SymbolIcon Delete24}" Margin="8,0,0,0" VerticalAlignment="Stretch" Command="{Binding RemoveBooksCommand}"
                        Visibility="{Binding IsSimulation, Converter={StaticResource VisibleIfFalse}}"
                        ToolTip="고른 책의 파일을 한 번 더 물은 뒤 휴지통으로 보냅니다. Delete 키를 눌러도 됩니다. 여러 권은 Ctrl이나 Shift를 누르고 고릅니다." AutomationProperties.Name="고른 책 삭제" />
             <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=250}" PlaceholderText="파일명, 제목, 저자, 시리즈, 장르 검색"

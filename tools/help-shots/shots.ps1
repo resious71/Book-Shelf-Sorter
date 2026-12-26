@@ -87,6 +87,7 @@ function Do-Shelf{
  Press $root '삼국지 1권';Combo $root '옮길 장르' '만화';Combo $root '옮길 서브 장르' '교양·역사만화'
  Snap 'shelf-move' $root @((B '삼국지 1권'),@((In $root ComboBox '옮길 장르'),(In $root ComboBox '옮길 서브 장르'),(In $root ComboBox '옮길 세부 장르')),(B '이 분류로 이동'))
  Open $root '이 분류로 이동';$c=Win '고른 책을 옮길까요?';Snap 'shelf-move-confirm' $c @((In $c Button '이동'));Press $c '취소'
+ Press $root '삼국지 2권';Snap 'shelf-delete' $root @((B '삼국지 2권'),(B '책장 책 삭제'))
  Pick (In (In $root Tree '책장 폴더') TreeItem '소설');Pick (In (In $root Tree '책장 폴더') TreeItem '판타지');Start-Sleep -Milliseconds 700;Pick (In (In $root Tree '책장 폴더') TreeItem '정통 판타지');Start-Sleep 1
  Snap 'shelf-folder' $root @((In (In $root Tree '책장 폴더') TreeItem '정통 판타지'),(Id $root 'ShelfPlace'),(B '상위 폴더'))
  Chip '장르 탭' '소설';Type-In $root '책장 검색' '삼국지';Start-Sleep 1;Press $root '삼국지 2권';Start-Sleep 1

@@ -7,7 +7,7 @@ using BookShelfSorter.App.ViewModels;
 
 namespace BookShelfSorter.App.Views;
 
-/// <summary>책장 탭. 파일을 옮기는 단추는 고른 책의 분류 이동(R83) 하나뿐이다.</summary>
+/// <summary>책장 탭. 파일을 건드리는 단추는 고른 책의 분류 이동(R83)과 삭제(R85) 둘뿐이다.</summary>
 public partial class BookshelfView : UserControl
 {
     private const double CellWidth = 132, Side = 44;
