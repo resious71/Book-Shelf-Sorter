@@ -1,0 +1,36 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Source(하늘): 지금 위치, Target(민트): 정리할 위치, Series(라벤더): 시리즈 -->
+    <SolidColorBrush x:Key="SourceFill" Color="#E3F0FD" />
+    <SolidColorBrush x:Key="SourceLine" Color="#BBD9F6" />
+    <SolidColorBrush x:Key="SourceInk" Color="#1C5A92" />
+    <SolidColorBrush x:Key="SourceWash" Color="#E3F0FD" Opacity="0.5" />
+    <SolidColorBrush x:Key="TargetFill" Color="#DDF4E8" />
+    <SolidColorBrush x:Key="TargetLine" Color="#ACDFC7" />
+    <SolidColorBrush x:Key="TargetInk" Color="#17603F" />
+    <SolidColorBrush x:Key="TargetWash" Color="#DDF4E8" Opacity="0.5" />
+    <SolidColorBrush x:Key="SeriesFill" Color="#ECE6FB" />
+    <SolidColorBrush x:Key="SeriesLine" Color="#CFC2F2" />
+    <SolidColorBrush x:Key="SeriesInk" Color="#573FA0" />
+    <SolidColorBrush x:Key="SeriesWash" Color="#ECE6FB" Opacity="0.5" />
+    <!-- 차트 막대. 예상과 실제는 색약이어도 구분되는 짝이다. -->
+    <SolidColorBrush x:Key="ChartBar" Color="#00B894" />
+    <SolidColorBrush x:Key="ChartExpected" Color="#257DE0" />
+    <SolidColorBrush x:Key="ChartTooltip" Color="#FFFFFF" />
+    <!-- 책장: 뒤판, 선반, 선반의 앞면 -->
+    <SolidColorBrush x:Key="ShelfBack" Color="#F3E9DC" Opacity="0.45" />
+    <SolidColorBrush x:Key="ShelfPlank" Color="#C9A27A" />
+    <SolidColorBrush x:Key="ShelfEdge" Color="#A98257" />
+    <!-- [바로 분류] 단추 -->
+    <SolidColorBrush x:Key="StartFill" Color="#1B7F55" />
+    <SolidColorBrush x:Key="StartHover" Color="#1E875A" />
+    <SolidColorBrush x:Key="StartPressed" Color="#166B47" />
+    <SolidColorBrush x:Key="StartInk" Color="#FFFFFF" />
+    <!-- 책 형식 표시(R84) -->
+    <SolidColorBrush x:Key="FormatEpub" Color="#1B7F55" />
+    <SolidColorBrush x:Key="FormatPdf" Color="#C0392B" />
+    <SolidColorBrush x:Key="FormatKindle" Color="#1C5A92" />
+    <SolidColorBrush x:Key="FormatComic" Color="#6B4FB8" />
+    <SolidColorBrush x:Key="FormatOther" Color="#5F6368" />
+    <SolidColorBrush x:Key="FormatInk" Color="#FFFFFF" />
+</ResourceDictionary>

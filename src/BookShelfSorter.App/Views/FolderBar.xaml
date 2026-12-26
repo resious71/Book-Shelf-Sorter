@@ -1,0 +1,57 @@
+<UserControl x:Class="BookShelfSorter.App.Views.FolderBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="44" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border CornerRadius="10" Padding="14,10,14,14" BorderThickness="1" Background="{DynamicResource SourceFill}" BorderBrush="{DynamicResource SourceLine}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
+                    <ui:SymbolIcon Symbol="Folder24" FontSize="18" Foreground="{DynamicResource SourceInk}" />
+                    <TextBlock Text="소스 폴더" FontWeight="SemiBold" Margin="7,0,0,0" Foreground="{DynamicResource SourceInk}" />
+                    <TextBlock Text="정리할 이북이 있는 곳" FontSize="12.5" Margin="8,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SourceInk}" />
+                </StackPanel>
+                <ComboBox Grid.Row="1" IsEditable="True" ItemsSource="{Binding RecentSources}" AllowDrop="True"
+                          Text="{Binding Source, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="소스 폴더"
+                          PreviewDragOver="OnDragOver" PreviewDrop="OnSourceDrop" ToolTip="이북이 있는 폴더. 폴더를 끌어다 놓을 수 있습니다." />
+                <ui:Button Grid.Row="1" Grid.Column="1" Icon="{ui:SymbolIcon FolderOpen24}" Margin="6,0,0,0" VerticalAlignment="Stretch"
+                           Click="OnBrowseSource" ToolTip="폴더 찾기" AutomationProperties.Name="소스 폴더 찾기" />
+            </Grid>
+        </Border>
+        <ui:SymbolIcon Grid.Column="1" Symbol="ArrowRight24" FontSize="20" Opacity="0.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <Border Grid.Column="2" CornerRadius="10" Padding="14,10,14,14" BorderThickness="1" Background="{DynamicResource TargetFill}" BorderBrush="{DynamicResource TargetLine}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="2,0,0,7">
+                    <ui:SymbolIcon Symbol="Library24" FontSize="18" Foreground="{DynamicResource TargetInk}" />
+                    <TextBlock Text="대상 폴더" FontWeight="SemiBold" Margin="7,0,0,0" Foreground="{DynamicResource TargetInk}" />
+                    <TextBlock Text="정리한 책을 넣을 곳" FontSize="12.5" Margin="8,1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TargetInk}" />
+                </StackPanel>
+                <ComboBox Grid.Row="1" IsEditable="True" ItemsSource="{Binding RecentTargets}" AllowDrop="True"
+                          Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="대상 폴더"
+                          PreviewDragOver="OnDragOver" PreviewDrop="OnTargetDrop" ToolTip="정리한 책을 넣을 폴더. 폴더를 끌어다 놓을 수 있습니다." />
+                <ui:Button Grid.Row="1" Grid.Column="1" Icon="{ui:SymbolIcon FolderOpen24}" Margin="6,0,0,0" VerticalAlignment="Stretch"
+                           Click="OnBrowseTarget" ToolTip="폴더 찾기" AutomationProperties.Name="대상 폴더 찾기" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

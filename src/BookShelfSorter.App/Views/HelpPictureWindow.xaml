@@ -1,0 +1,11 @@
+<ui:FluentWindow x:Class="BookShelfSorter.App.Views.HelpPictureWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="{Binding Caption, StringFormat={}{0} - Book Shelf Sorter}" SizeToContent="WidthAndHeight" MinWidth="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ExtendsContentIntoTitleBar="True" PreviewKeyDown="OnKey">
+    <DockPanel>
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Caption}" ShowMinimize="False" />
+        <Image Source="{Binding Image}" Stretch="Uniform" StretchDirection="DownOnly" Margin="20,4,20,20" RenderOptions.BitmapScalingMode="HighQuality" MouseLeftButtonUp="OnClick" ToolTip="누르면 닫습니다." />
+    </DockPanel>
+</ui:FluentWindow>

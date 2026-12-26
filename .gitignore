@@ -1,0 +1,45 @@
+# 비밀 정보
+.env
+.env.*
+*.key
+secrets.*
+.claude/settings.local.json
+
+# 이북과 시험용 폴더 (저장소에 올리지 않음)
+*.epub
+*.mobi
+*.azw
+*.azw3
+*.kfx
+*.fb2
+*.lit
+*.pdb
+*.djvu
+*.cbz
+*.cbr
+*.cb7
+*.pdf
+/sandbox/
+
+# 앱이 만드는 파일
+*.log
+*.sqlite
+*.sqlite3
+*.db
+BookShelfSorter_*
+
+# 빌드 결과
+bin/
+obj/
+build/
+dist/
+publish/
+TestResults/
+*.user
+*.binlog
+
+# 편집기, 운영체제
+.vs/
+.idea/
+Thumbs.db
+desktop.ini

@@ -1,0 +1,84 @@
+<UserControl x:Class="BookShelfSorter.App.Views.WorkRecordView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:views="clr-namespace:BookShelfSorter.App.Views">
+    <Border Style="{StaticResource Card}" Padding="0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <DockPanel Margin="20,16,16,0">
+                <ui:Button DockPanel.Dock="Right" Content="CSV" Icon="{ui:SymbolIcon ArrowDownload24}" VerticalAlignment="Top" Margin="12,0,0,0" Click="OnExportCsv"
+                           ToolTip="Excel에서 열 수 있는 기록으로 저장합니다." AutomationProperties.Name="작업 기록을 CSV로 내보내기" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" AutomationProperties.AutomationId="RecordTitle" />
+                    <TextBlock Text="{Binding Details}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+                    <views:SummaryBar Margin="0,12,0,0" />
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.AutomationId="RecordMessage" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+            <ListBox Grid.Row="1" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}" ItemContainerStyle="{StaticResource ChipItem}"
+                     Background="Transparent" BorderThickness="0" Margin="20,14,14,0" Padding="0" AutomationProperties.Name="기록 필터">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Style="{StaticResource Dot}" Tag="{Binding Tone}" />
+                            <TextBlock Text="{Binding Name}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
+                            <TextBlock Text="{Binding Count, StringFormat=N0, Mode=OneTime}" FontWeight="SemiBold" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <DataGrid Grid.Row="2" Margin="6,6,6,4" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" RowHeight="42" BorderThickness="0" Background="Transparent"
+                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                      ColumnHeaderStyle="{StaticResource ListHeader}" RowStyle="{StaticResource BookRow}" EnableRowVirtualization="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="파일별 기록">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="결과" Width="112" SortMemberPath="Kind">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Pill}" Tag="{Binding Tone, Mode=OneTime}"><TextBlock Text="{Binding Result, Mode=OneTime}" /></Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="파일명" Binding="{Binding FileName, Mode=OneTime}" Width="230" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="비고" Binding="{Binding Note, Mode=OneTime}" Width="230" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="이전 위치" HeaderStyle="{StaticResource SourceHeader}" Binding="{Binding From, Mode=OneTime}" Width="260">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                <Setter Property="ToolTip" Value="{Binding FromPath, Mode=OneTime}" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Header="지금 위치" HeaderStyle="{StaticResource TargetHeader}" Binding="{Binding Now, Mode=OneTime}" Width="300">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                <Setter Property="ToolTip" Value="{Binding NowPath, Mode=OneTime}" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+    </Border>
+</UserControl>

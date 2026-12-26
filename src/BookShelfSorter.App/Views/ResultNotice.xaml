@@ -1,0 +1,43 @@
+<UserControl x:Class="BookShelfSorter.App.Views.ResultNotice"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <StackPanel>
+        <Border Style="{StaticResource Pill}" Tag="Caution" CornerRadius="6" Padding="12,8" Margin="0,10,0,0" HorizontalAlignment="Stretch"
+                Visibility="{Binding IsStale, Converter={StaticResource VisibleIfTrue}}">
+            <TextBlock TextWrapping="Wrap" AutomationProperties.AutomationId="Stale"
+                       Text="다시 실행 필요: 폴더나 파일이 바뀌어 아래 목록은 이전 결과입니다." />
+        </Border>
+        <Border Tag="Bad" CornerRadius="6" Padding="12,8" Margin="0,10,0,0" HorizontalAlignment="Stretch">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Warning}" Value="">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBlock TextWrapping="Wrap" Text="{Binding Warning}" AutomationProperties.AutomationId="Warning" />
+        </Border>
+        <Border Tag="Caution" CornerRadius="6" Padding="12,6,6,6" Margin="0,10,0,0" HorizontalAlignment="Stretch">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SimilarText}" Value="">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" Content="비교해서 고르기" Click="OnCompareSimilar" AutomationProperties.Name="유사 중복 비교" />
+                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding SimilarText}" AutomationProperties.AutomationId="Similar" />
+            </DockPanel>
+        </Border>
+        <TextBlock Text="{Binding Notice}" Margin="2,10,0,0" Style="{StaticResource ErrorText}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                   AutomationProperties.AutomationId="Notice" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Text="{Binding Message}" Margin="2,10,0,0" Style="{StaticResource ErrorText}"
+                   AutomationProperties.AutomationId="Message" AutomationProperties.LiveSetting="Assertive" />
+    </StackPanel>
+</UserControl>

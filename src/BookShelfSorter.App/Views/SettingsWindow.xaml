@@ -1,0 +1,389 @@
+<ui:FluentWindow x:Class="BookShelfSorter.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:vm="clr-namespace:BookShelfSorter.App.ViewModels"
+        Title="설정 - Book Shelf Sorter" Width="900" Height="700" MinWidth="780" MinHeight="560"
+        WindowStartupLocation="CenterOwner" ExtendsContentIntoTitleBar="True" ShowInTaskbar="False">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="IconButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="Padding" Value="8" />
+        </Style>
+        <Style x:Key="PlainList" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ListRow}" />
+        </Style>
+    </ui:FluentWindow.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ui:TitleBar Title="설정" ShowMinimize="False" ShowMaximize="False" />
+        <TabControl Grid.Row="1" Margin="24,0" Style="{StaticResource Pages}">
+            <TabItem Header="일반">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource Card}" Padding="16,12">
+                        <StackPanel>
+                        <DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IncludeSubfolders}" VerticalAlignment="Center" Margin="24,0,0,0"
+                                             AutomationProperties.Name="소스 폴더의 하위 폴더도 검색" />
+                            <StackPanel>
+                                <TextBlock Text="하위 폴더도 검색" />
+                                <TextBlock Style="{StaticResource Hint}" Text="끄면 소스 폴더 바로 아래의 책만 찾습니다. 다음 분류부터 적용됩니다." />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Margin="0,14,0,0">
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding KeepAwake}" VerticalAlignment="Center" Margin="24,0,0,0"
+                                             AutomationProperties.Name="작업 중 절전 모드 막기" />
+                            <StackPanel>
+                                <TextBlock Text="작업 중 절전 모드 막기" />
+                                <TextBlock Style="{StaticResource Hint}" Text="분류하거나 책을 옮기는 동안 PC가 잠들지 않게 합니다. 화면은 꺼질 수 있습니다." />
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Margin="0,14,0,0">
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding NotifyWhenDone}" VerticalAlignment="Center" Margin="24,0,0,0"
+                                             AutomationProperties.Name="작업이 끝나면 Windows 알림 보내기" />
+                            <StackPanel>
+                                <TextBlock Text="작업이 끝나면 Windows 알림 보내기" />
+                                <TextBlock Style="{StaticResource Hint}" Text="정리나 되돌리기가 끝나거나 오류로 멈추면 알립니다. 분류와 시뮬레이션이 끝난 것은 다른 창을 보고 있을 때만 알립니다." />
+                            </StackPanel>
+                        </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,12,0,0">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <ui:Button Content="폴더 추가" Icon="{ui:SymbolIcon Add24}" Click="OnAddFolder" />
+                                    <ui:Button Icon="{ui:SymbolIcon Delete24}" Style="{StaticResource IconButton}" Click="OnRemoveFolder" ToolTip="선택한 폴더 빼기" AutomationProperties.Name="선택한 폴더 빼기" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="검색에서 제외할 폴더" />
+                                    <TextBlock Style="{StaticResource Hint}" Text="이 폴더와 그 안의 파일은 찾지 않습니다." />
+                                </StackPanel>
+                            </DockPanel>
+                            <ListBox x:Name="Excluded" ItemsSource="{Binding ExcludedFolders}" SelectionMode="Extended" Style="{StaticResource PlainList}" AutomationProperties.Name="제외할 폴더 목록" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem x:Name="GenreTab" Header="장르 목록">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.ColumnSpan="5" Style="{StaticResource Hint}" Margin="2,0,0,12"
+                               Text="장르 › 서브 장르 › 세부 장르의 이름이 폴더 이름이 됩니다. 새 장르는 이름을 적고 [추가], 고칠 장르는 목록에서 고르고 새 이름을 적은 뒤 [이름 바꾸기]를 누릅니다. '기타'는 단계마다 자동으로 있습니다. 바꾼 내용은 [저장]을 눌러야 적용됩니다." />
+                    <Border Grid.Row="1" Style="{StaticResource Card}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="장르" FontWeight="SemiBold" Margin="0,0,0,8" />
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <ui:TextBox Text="{Binding GenreName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="장르 이름" AutomationProperties.Name="장르 이름" />
+                                <WrapPanel Margin="0,8,0,0">
+                                    <ui:Button Content="추가" Command="{Binding AddGenreCommand}" AutomationProperties.Name="장르 추가" />
+                                    <ui:Button Content="이름 바꾸기" Margin="6,0,0,0" Command="{Binding RenameGenreCommand}" AutomationProperties.Name="장르 이름 바꾸기" />
+                                    <ui:Button Content="삭제" Margin="6,0,0,0" Command="{Binding RemoveGenreCommand}" ToolTip="고른 장르를 목록에서 지웁니다. 책 파일은 지우지 않습니다." AutomationProperties.Name="장르 삭제" />
+                                    <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Style="{StaticResource IconButton}" Command="{Binding MoveGenreUpCommand}" ToolTip="위로" AutomationProperties.Name="장르 위로" />
+                                    <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Style="{StaticResource IconButton}" Command="{Binding MoveGenreDownCommand}" ToolTip="아래로" AutomationProperties.Name="장르 아래로" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <ListBox ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre}" DisplayMemberPath="Name" Style="{StaticResource PlainList}" AutomationProperties.Name="장르 목록" />
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,8"><Run Text="{Binding SelectedGenre.Name, Mode=OneWay}" /><Run Text="의 서브 장르" /></TextBlock>
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <ui:TextBox Text="{Binding SubGenreName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="서브 장르 이름" AutomationProperties.Name="서브 장르 이름" />
+                                <WrapPanel Margin="0,8,0,0">
+                                    <ui:Button Content="추가" Command="{Binding AddSubGenreCommand}" AutomationProperties.Name="서브 장르 추가" />
+                                    <ui:Button Content="이름 바꾸기" Margin="6,0,0,0" Command="{Binding RenameSubGenreCommand}" AutomationProperties.Name="서브 장르 이름 바꾸기" />
+                                    <ui:Button Content="삭제" Margin="6,0,0,0" Command="{Binding RemoveSubGenreCommand}" ToolTip="고른 서브 장르를 목록에서 지웁니다. 책 파일은 지우지 않습니다." AutomationProperties.Name="서브 장르 삭제" />
+                                    <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Style="{StaticResource IconButton}" Command="{Binding MoveSubGenreUpCommand}" ToolTip="위로" AutomationProperties.Name="서브 장르 위로" />
+                                    <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Style="{StaticResource IconButton}" Command="{Binding MoveSubGenreDownCommand}" ToolTip="아래로" AutomationProperties.Name="서브 장르 아래로" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <ListBox ItemsSource="{Binding SelectedGenre.SubGenres}" SelectedItem="{Binding SelectedSubGenre}" DisplayMemberPath="Name" Style="{StaticResource PlainList}" AutomationProperties.Name="서브 장르 목록" />
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Row="1" Grid.Column="4" Style="{StaticResource Card}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold" Margin="0,0,0,8"><Run Text="{Binding SelectedSubGenre.Name, Mode=OneWay}" /><Run Text="의 세부 장르" /></TextBlock>
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <ui:TextBox Text="{Binding DetailName, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="세부 장르 이름" AutomationProperties.Name="세부 장르 이름" />
+                                <WrapPanel Margin="0,8,0,0">
+                                    <ui:Button Content="추가" Command="{Binding AddDetailCommand}" AutomationProperties.Name="세부 장르 추가" />
+                                    <ui:Button Content="이름 바꾸기" Margin="6,0,0,0" Command="{Binding RenameDetailCommand}" AutomationProperties.Name="세부 장르 이름 바꾸기" />
+                                    <ui:Button Content="삭제" Margin="6,0,0,0" Command="{Binding RemoveDetailCommand}" ToolTip="고른 세부 장르를 목록에서 지웁니다. 책 파일은 지우지 않습니다." AutomationProperties.Name="세부 장르 삭제" />
+                                    <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Style="{StaticResource IconButton}" Command="{Binding MoveDetailUpCommand}" ToolTip="위로" AutomationProperties.Name="세부 장르 위로" />
+                                    <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Style="{StaticResource IconButton}" Command="{Binding MoveDetailDownCommand}" ToolTip="아래로" AutomationProperties.Name="세부 장르 아래로" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <ListBox ItemsSource="{Binding SelectedSubGenre.SubGenres}" SelectedItem="{Binding SelectedDetail}" DisplayMemberPath="Name" Style="{StaticResource PlainList}" AutomationProperties.Name="세부 장르 목록" />
+                        </DockPanel>
+                    </Border>
+                    <StackPanel Grid.Row="2" Grid.ColumnSpan="5" Margin="2,10,0,0">
+                        <TextBlock Text="{Binding GenreError}" Style="{StaticResource ErrorText}" AutomationProperties.AutomationId="GenreError" AutomationProperties.LiveSetting="Assertive" />
+                        <TextBlock Text="{Binding GenreNote}" Style="{StaticResource Hint}" AutomationProperties.AutomationId="GenreNote" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="분류 규칙">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Style="{StaticResource Hint}" Margin="2,0,0,12"
+                               Text="자동 분류보다 먼저 적용됩니다. 여러 규칙에 맞으면 위에 있는 규칙을 씁니다. 키워드는 파일명, 제목, 시리즈명, 파일에 적힌 장르에서 찾습니다." />
+                    <Border Grid.Row="1" Style="{StaticResource Card}" Padding="10">
+                        <Grid>
+                            <TextBlock Text="아직 규칙이 없습니다. 아래에서 추가해 주세요." HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Rules.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ListBox ItemsSource="{Binding Rules}" SelectedItem="{Binding SelectedRule}" Style="{StaticResource PlainList}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="규칙 목록">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Condition}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Target}" TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="130" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="150" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox ItemsSource="{Binding RuleKinds}" DisplayMemberPath="Name" SelectedItem="{Binding RuleKindChoice}" AutomationProperties.Name="규칙 종류" />
+                                <ui:TextBox Grid.Column="2" Text="{Binding RuleText, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="예: 김용" AutomationProperties.Name="저자나 키워드" />
+                                <ComboBox Grid.Column="4" ItemsSource="{Binding Genres}" DisplayMemberPath="Name" SelectedItem="{Binding RuleGenre}" AutomationProperties.Name="규칙의 장르" />
+                                <ComboBox Grid.Column="6" ItemsSource="{Binding RuleSubGenres}" SelectedItem="{Binding RuleSubGenre}" AutomationProperties.Name="규칙의 서브 장르" />
+                                <ComboBox Grid.Column="8" ItemsSource="{Binding RuleDetails}" SelectedItem="{Binding RuleDetail}" AutomationProperties.Name="규칙의 세부 장르" />
+                            </Grid>
+                            <TextBlock Text="{Binding RuleError}" Style="{StaticResource ErrorText}" Margin="2,8,0,0" AutomationProperties.AutomationId="RuleError" AutomationProperties.LiveSetting="Assertive" />
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <ui:Button Content="규칙 추가" Icon="{ui:SymbolIcon Add24}" Command="{Binding AddRuleCommand}" AutomationProperties.Name="규칙 추가" />
+                                <ui:Button Content="선택한 규칙 바꾸기" Margin="6,0,0,0" Command="{Binding ChangeRuleCommand}" />
+                                <ui:Button Icon="{ui:SymbolIcon ArrowUp24}" Style="{StaticResource IconButton}" Command="{Binding MoveRuleUpCommand}" ToolTip="위로" AutomationProperties.Name="규칙 위로" />
+                                <ui:Button Icon="{ui:SymbolIcon ArrowDown24}" Style="{StaticResource IconButton}" Command="{Binding MoveRuleDownCommand}" ToolTip="아래로" AutomationProperties.Name="규칙 아래로" />
+                                <ui:Button Icon="{ui:SymbolIcon Delete24}" Style="{StaticResource IconButton}" Command="{Binding RemoveRuleCommand}" ToolTip="삭제" AutomationProperties.Name="규칙 삭제" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <TabItem x:Name="OnlineTab" Header="온라인 조회">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="16,12">
+                        <DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding UseOnline}" VerticalAlignment="Center" Margin="16,0,0,0"
+                                             AutomationProperties.Name="온라인 도서 정보 사용" />
+                            <StackPanel>
+                                <TextBlock Text="온라인 도서 정보 사용" />
+                                <TextBlock Style="{StaticResource Hint}" Text="파일 정보로 알 수 없거나 제목으로만 추정한 책을 찾습니다. ISBN, 제목, 저자만 보내고 책 본문은 보내지 않습니다. 스캔한 PDF는 앞쪽 몇 쪽을 PC 안에서 읽어 찾은 제목이나 ISBN만 보냅니다. 끄면 실제 작업의 분류에서 외부에 연결하지 않습니다." />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding OnlineError}" Style="{StaticResource ErrorText}" Margin="2,10,0,0"
+                               AutomationProperties.AutomationId="OnlineError" AutomationProperties.LiveSetting="Assertive" />
+                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="2,10,0,0"
+                               Text="인증키는 이 PC의 Windows 계정으로 암호화해 저장합니다. 한국 책은 도서관 키가 하나는 있어야 찾을 수 있습니다. [키 확인]은 예시 책 한 권을 조회합니다." />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+                        <ItemsControl ItemsSource="{Binding Providers}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <ui:Button DockPanel.Dock="Right" Content="키 신청" Icon="{ui:SymbolIcon Open24}" Click="OnKeySite" ToolTip="{Binding Info.KeyUrl}" Visibility="{Binding Info.NeedsKey, Converter={StaticResource VisibleIfTrue}}"
+                                                           AutomationProperties.Name="{Binding Info.Name, StringFormat={}{0} 키 신청}" />
+                                                <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.Name="{Binding Info.Name, StringFormat={}{0} 사용}"
+                                                                 Visibility="{Binding Info.NeedsKey, Converter={StaticResource VisibleIfFalse}}" ToolTip="켜면 파일 정보로 알 수 없는 외국 책의 ISBN, 제목, 저자를 Apple에 보냅니다." />
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Info.Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        <Border Style="{StaticResource Pill}" Tag="{Binding StateTone}" Margin="10,0,0,0" Visibility="{Binding Info.NeedsKey, Converter={StaticResource VisibleIfTrue}}"><TextBlock Text="{Binding State}" /></Border>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Info.Purpose}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,10,0,0" Visibility="{Binding Info.NeedsKey, Converter={StaticResource VisibleIfTrue}}">
+                                                <ui:Button DockPanel.Dock="Right" Content="키 삭제" Command="{Binding RemoveCommand}" Margin="6,0,0,0" AutomationProperties.Name="{Binding Info.Name, StringFormat={}{0} 키 삭제}" />
+                                                <ui:Button DockPanel.Dock="Right" Content="키 확인" Command="{Binding CheckCommand}" Margin="8,0,0,0" AutomationProperties.Name="{Binding Info.Name, StringFormat={}{0} 키 확인}" />
+                                                <ui:PasswordBox Password="{Binding NewKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="인증키 입력" RevealButtonEnabled="False"
+                                                                AutomationProperties.Name="{Binding Info.Name, StringFormat={}{0} 인증키}" />
+                                            </DockPanel>
+                                            <Border Style="{StaticResource Pill}" Tag="{Binding ResultTone}" Margin="0,8,0,0" CornerRadius="6"><TextBlock Text="{Binding Result}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" /></Border>
+                                            <DockPanel Margin="0,10,0,0">
+                                                <TextBlock Text="하루 최대 조회 수" VerticalAlignment="Center" />
+                                                <ui:TextBox Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" Width="96" Margin="10,0,12,0" ClearButtonEnabled="False" ToolTip="0이면 제한하지 않습니다."
+                                                            AutomationProperties.Name="{Binding Info.Name, StringFormat={}{0} 하루 최대 조회 수}" />
+                                                <TextBlock Text="{Binding Info.LimitNote}" Style="{StaticResource Hint}" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem x:Name="AiTab" Header="AI">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="16,12">
+                        <DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding UseAi}" VerticalAlignment="Center" Margin="16,0,0,0"
+                                             AutomationProperties.Name="AI 분류 사용" />
+                            <StackPanel>
+                                <TextBlock Text="AI 분류 사용 (유료)" />
+                                <TextBlock Style="{StaticResource Hint}" Text="다른 방법으로 장르를 정하지 못했거나 제목으로만 추정한 책을 Claude에 묻습니다. 파일명, 제목, 저자와 장르 목록만 보내고 책 본문은 보내지 않습니다. 빠른 시뮬레이션에서는 쓰지 않습니다." />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding AiError}" Style="{StaticResource ErrorText}" Margin="2,10,0,0"
+                               AutomationProperties.AutomationId="AiError" AutomationProperties.LiveSetting="Assertive" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}" Padding="16,12" DataContext="{Binding AiKey}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <ui:Button DockPanel.Dock="Right" Content="키 만들기" Icon="{ui:SymbolIcon Open24}" Click="OnAiKeySite" ToolTip="{x:Static vm:AiAccess.KeyUrl}" AutomationProperties.Name="Claude API 키 만들기" />
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Claude API 키" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <Border Style="{StaticResource Pill}" Tag="{Binding StateTone}" Margin="10,0,0,0"><TextBlock Text="{Binding State}" /></Border>
+                                            </StackPanel>
+                                            <TextBlock Text="Claude Console에서 만듭니다. 이 PC의 Windows 계정으로 암호화해 저장합니다. [키 확인]에는 요금이 없습니다." Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,10,0,0">
+                                        <ui:Button DockPanel.Dock="Right" Content="키 삭제" Command="{Binding RemoveCommand}" Margin="6,0,0,0" AutomationProperties.Name="Claude API 키 삭제" />
+                                        <ui:Button DockPanel.Dock="Right" Content="키 확인" Command="{Binding CheckCommand}" Margin="8,0,0,0" AutomationProperties.Name="Claude API 키 확인" />
+                                        <ui:PasswordBox Password="{Binding NewKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="API 키 입력" RevealButtonEnabled="False" AutomationProperties.Name="Claude API 키" />
+                                    </DockPanel>
+                                    <Border Style="{StaticResource Pill}" Tag="{Binding ResultTone}" Margin="0,8,0,0" CornerRadius="6"><TextBlock Text="{Binding Result}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" /></Border>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="모델" FontWeight="SemiBold" />
+                                    <ComboBox ItemsSource="{Binding AiModels}" DisplayMemberPath="Name" SelectedValuePath="Model" SelectedValue="{Binding AiModelChoice}" Margin="0,8,0,0" AutomationProperties.Name="AI 모델" />
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="위의 모델일수록 대체로 정확하고 비쌉니다. 모델을 바꾸면 이미 물은 책도 새 모델에 다시 묻습니다." />
+                                    <DockPanel Margin="0,14,0,0">
+                                        <TextBlock Text="한 달 사용 한도 ($)" VerticalAlignment="Center" />
+                                        <ui:TextBox Text="{Binding AiLimit, UpdateSourceTrigger=PropertyChanged}" Width="96" Margin="10,0,12,0" ClearButtonEnabled="False" AutomationProperties.Name="한 달 사용 한도" />
+                                        <TextBlock Text="{Binding AiUsage}" VerticalAlignment="Center" AutomationProperties.AutomationId="AiUsage" />
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="이 앱에서 쓴 금액만 셉니다. 다음 요청이 한도를 넘을 수 있으면 보내지 않고 멈춥니다. 도중에 취소한 요청은 최대 요금으로 셉니다." />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+            <TabItem x:Name="WatchTab" Header="폴더 감시">
+                <StackPanel>
+                    <Border Style="{StaticResource Card}" Padding="16,12">
+                        <StackPanel>
+                            <DockPanel>
+                                <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding WatchSource}" VerticalAlignment="Center" Margin="24,0,0,0" AutomationProperties.Name="소스 폴더 감시" />
+                                <StackPanel>
+                                    <TextBlock Text="소스 폴더 감시" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource Hint}" Text="새 책이 들어오면 Windows 알림으로 알려 줍니다. [저장]을 누르면 적용됩니다." />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Text="{Binding WatchedFolder}" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.AutomationId="WatchedFolder" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" Text="• 책을 자동으로 옮기지 않습니다. 알림을 누르면 새 책만 담긴 확인 목록이 열립니다." />
+                            <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Text="• 다운로드나 복사가 끝난 파일만 알리고, 여러 권이 들어오면 한 번에 묶어 알립니다." />
+                            <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Text="• 켜 두면 창을 닫아도 화면 오른쪽 아래의 알림 영역에서 계속 실행합니다." />
+                            <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Text="• 완전히 끝내려면 알림 영역의 아이콘을 마우스 오른쪽 단추로 누르고 [완전히 종료]를 고르세요. Windows를 켤 때 자동으로 시작하지는 않습니다." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </TabItem>
+            <TabItem x:Name="BackupTab" Header="백업·복원">
+                <StackPanel>
+                    <Border Style="{StaticResource Card}" Padding="16,12">
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" Content="백업 저장" Icon="{ui:SymbolIcon Save24}" Click="OnSaveBackup" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="130" AutomationProperties.Name="백업 저장" />
+                            <StackPanel>
+                                <TextBlock Text="파일로 저장하기" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Hint}" Text="장르 목록, 분류 규칙, 직접 고친 장르와 시리즈를 파일 하나에 저장합니다. 이 창에서 아직 저장하지 않은 변경은 들어가지 않습니다." />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,12,0,0">
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" Content="백업 불러오기" Icon="{ui:SymbolIcon FolderOpen24}" Click="OnLoadBackup" VerticalAlignment="Center" Margin="12,0,0,0" MinWidth="130" AutomationProperties.Name="백업 불러오기" />
+                            <StackPanel>
+                                <TextBlock Text="파일에서 복원하기" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Hint}" Text="바꾸기 전에 백업의 내용을 보여주고, 지금 내용을 자동으로 백업합니다. 파일이 손상되었으면 아무것도 바꾸지 않습니다." />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Pill}" Tag="{Binding BackupTone}" Margin="0,12,0,0" CornerRadius="6" Padding="12,8" HorizontalAlignment="Stretch"
+                            Visibility="{Binding BackupResult, Converter={StaticResource VisibleIfPresent}}">
+                        <TextBlock Text="{Binding BackupResult}" TextWrapping="Wrap" AutomationProperties.AutomationId="BackupResult" AutomationProperties.LiveSetting="Assertive" />
+                    </Border>
+                    <TextBlock Style="{StaticResource Hint}" Margin="2,12,0,0" Text="인증키와 API 키, 온라인 조회와 AI 사용 동의, 폴더 위치는 백업에 넣지 않습니다. 파일에는 직접 고친 책의 파일 위치와 이름이 들어 있으니 다른 사람에게 줄 때 주의해 주세요." />
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="24,18">
+            <ui:Button Content="저장" Appearance="Primary" MinWidth="96" Click="OnSave" />
+            <ui:Button Content="취소" MinWidth="96" Margin="8,0,0,0" IsCancel="True" />
+        </StackPanel>
+    </Grid>
+</ui:FluentWindow>

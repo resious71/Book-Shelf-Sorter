@@ -1,0 +1,200 @@
+<UserControl x:Class="BookShelfSorter.App.Views.StatisticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:views="clr-namespace:BookShelfSorter.App.Views">
+    <UserControl.Resources>
+        <views:SizeText x:Key="SizeText" />
+        <ItemsPanelTemplate x:Key="Wrap"><WrapPanel /></ItemsPanelTemplate>
+        <Style x:Key="Chips" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ItemsPanel" Value="{StaticResource Wrap}" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ChipItem}" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name, Mode=OneTime}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="NumberText" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style x:Key="FirstText" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+            <Setter Property="Margin" Value="8,0,4,0" />
+        </Style>
+        <Style x:Key="NumberHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource ListHeader}">
+            <Setter Property="HorizontalContentAlignment" Value="Right" />
+        </Style>
+        <Style x:Key="Grid" TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False" />
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="CanUserAddRows" Value="False" />
+            <Setter Property="CanUserDeleteRows" Value="False" />
+            <Setter Property="HeadersVisibility" Value="Column" />
+            <Setter Property="SelectionMode" Value="Single" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="GridLinesVisibility" Value="Horizontal" />
+            <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            <Setter Property="ColumnHeaderStyle" Value="{StaticResource ListHeader}" />
+            <Setter Property="RowStyle" Value="{StaticResource BookRow}" />
+            <Setter Property="EnableRowVirtualization" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+            <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" Content="CSV" Icon="{ui:SymbolIcon ArrowDownload24}" Height="36" Margin="8,0,0,0" VerticalAlignment="Top" Click="OnExportCsv" IsEnabled="{Binding HasReport}"
+                           ToolTip="지금 화면의 모든 통계를 Excel에서 열 수 있는 표로 저장합니다." AutomationProperties.Name="통계를 CSV로 내보내기" />
+                <ui:Button DockPanel.Dock="Right" Content="새로 고침" Icon="{ui:SymbolIcon ArrowSync24}" Height="36" VerticalAlignment="Top" Command="{Binding RefreshCommand}" Visibility="{Binding IsLibrary, Converter={StaticResource VisibleIfTrue}}"
+                           ToolTip="대상 폴더에서 바뀐 책만 다시 읽습니다. 파일은 바꾸지 않습니다." AutomationProperties.Name="서재 새로 고침" />
+                <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Jobs}" SelectedItem="{Binding SelectedJob}" DisplayMemberPath="Name" Width="290" Height="36" VerticalAlignment="Top"
+                          Visibility="{Binding IsWork, Converter={StaticResource VisibleIfTrue}}" ToolTip="통계를 볼 작업" AutomationProperties.Name="통계를 볼 작업" />
+                <ListBox ItemsSource="{Binding Screens}" SelectedItem="{Binding SelectedScreen}" Style="{StaticResource Chips}" VerticalAlignment="Center" AutomationProperties.Name="통계 화면" />
+            </DockPanel>
+            <views:SummaryBar Margin="0,6,0,0" />
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="2,8,0,0" AutomationProperties.AutomationId="StatMessage" AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </StackPanel>
+
+        <Border Grid.Row="1" Margin="0,14,0,0">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasReport}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
+                <ui:SymbolIcon Symbol="DataPie24" FontSize="40" Opacity="0.35" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Hint}" FontSize="14" TextAlignment="Center" Margin="0,14,0,0" AutomationProperties.AutomationId="StatEmpty" />
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="0,14,0,0" Visibility="{Binding HasReport, Converter={StaticResource VisibleIfTrue}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="11*" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="13*" />
+            </Grid.ColumnDefinitions>
+            <!-- 차트와 표 -->
+            <Border Style="{StaticResource Card}" Padding="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" MaxHeight="300" />
+                        <RowDefinition Height="*" MinHeight="120" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="18,14,12,0">
+                        <ListBox ItemsSource="{Binding Tables}" SelectedItem="{Binding SelectedTable}" Style="{StaticResource Chips}" AutomationProperties.Name="통계 종류">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource ChipItem}"><Setter Property="Visibility" Value="Visible" /></Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                        <DockPanel Margin="2,4,0,0">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                <CheckBox Content="빠진 권만" IsChecked="{Binding OnlyMissing}" IsEnabled="{Binding HasMissing}" Margin="0,0,12,0" MinWidth="0" Visibility="{Binding IsLibrary, Converter={StaticResource VisibleIfTrue}}"
+                                          ToolTip="중간에 빠진 권이 있는 시리즈만 봅니다." AutomationProperties.Name="빠진 권만 보기" />
+                                <RadioButton Content="권수" GroupName="Measure" MinWidth="0" IsChecked="{Binding ShowSize, Mode=OneWay, Converter={StaticResource Not}}" AutomationProperties.Name="차트에 권수 표시" />
+                                <RadioButton Content="용량" GroupName="Measure" MinWidth="0" Margin="10,0,0,0" IsChecked="{Binding ShowSize}" AutomationProperties.Name="차트에 용량 표시" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding SelectedTable.Basis}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        </DockPanel>
+                    </StackPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="14,4,8,0">
+                        <views:StatChart Rows="{Binding Rows}" ShowSize="{Binding ShowSize}" SelectedRow="{Binding SelectedRow}" Cursor="Hand" AutomationProperties.Name="통계 차트" />
+                    </ScrollViewer>
+                    <DataGrid x:Name="StatGrid" Grid.Row="2" Margin="6,4,6,4" Style="{StaticResource Grid}" RowHeight="34" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="통계 표">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="항목" Binding="{Binding Name, Mode=OneTime}" Width="*" MinWidth="120" ElementStyle="{StaticResource FirstText}" />
+                            <DataGridTextColumn x:Name="MissingColumn" Header="빠진 권" Binding="{Binding Missing, Mode=OneTime}" Width="110" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" x:Name="ExpectedColumn" Header="예상" Binding="{Binding Expected, Mode=OneTime, StringFormat=N0}" Width="70" ElementStyle="{StaticResource NumberText}" />
+                            <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" x:Name="BooksColumn" Header="권수" Binding="{Binding Books, Mode=OneTime, StringFormat=N0}" Width="70" ElementStyle="{StaticResource NumberText}" />
+                            <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" x:Name="DifferenceColumn" Header="차이" Binding="{Binding Difference, Mode=OneTime, StringFormat=+#\,0;-#\,0;0}" Width="70" ElementStyle="{StaticResource NumberText}" />
+                            <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="파일" Binding="{Binding Files, Mode=OneTime, StringFormat=N0}" Width="66" ElementStyle="{StaticResource NumberText}" />
+                            <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" x:Name="ShareColumn" Header="비율" Binding="{Binding Share, Mode=OneTime, StringFormat=P1}" Width="72" ElementStyle="{StaticResource NumberText}" />
+                            <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="용량" Binding="{Binding Size, Mode=OneTime, Converter={StaticResource SizeText}}" SortMemberPath="Size" Width="86" ElementStyle="{StaticResource NumberText}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+            <!-- 책 목록 -->
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="16,14,16,0">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding IsLibrary, Converter={StaticResource VisibleIfTrue}}">
+                                <ComboBox ItemsSource="{Binding Genres}" SelectedItem="{Binding Genre}" Width="136" Margin="8,0,0,0" ToolTip="장르" AutomationProperties.Name="서재 장르" />
+                                <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" Width="118" Margin="8,0,0,0" ToolTip="형식" AutomationProperties.Name="서재 형식" />
+                            </StackPanel>
+                            <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="제목, 저자, 시리즈, 장르, 형식 검색" Icon="{ui:SymbolIcon Search24}" AutomationProperties.Name="통계 책 검색" />
+                        </DockPanel>
+                        <DockPanel Margin="2,10,0,0">
+                            <ui:Button DockPanel.Dock="Right" Content="모든 책 보기" Padding="10,4" Command="{Binding ShowAllCommand}" AutomationProperties.Name="모든 책 보기" />
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding ListCount}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0" AutomationProperties.AutomationId="ListCount" />
+                            <TextBlock Text="{Binding ListTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.AutomationId="ListTitle" />
+                        </DockPanel>
+                    </StackPanel>
+                    <Border DockPanel.Dock="Bottom" Padding="16,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Visibility="{Binding SelectedBook, Converter={StaticResource VisibleIfPresent}}">
+                        <DockPanel>
+                            <Border Width="80" Height="106" CornerRadius="6" Background="{DynamicResource ControlFillColorSecondaryBrush}" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                <Grid>
+                                    <ui:SymbolIcon Symbol="Book24" FontSize="30" Opacity="0.35" />
+                                    <Image Source="{Binding Cover}" Stretch="Uniform" AutomationProperties.Name="서재 표지" />
+                                </Grid>
+                            </Border>
+                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <ui:Button Content="열기" MinWidth="76" HorizontalAlignment="Stretch" Command="{Binding OpenFileCommand}" ToolTip="기본 프로그램으로 책을 엽니다." AutomationProperties.Name="통계 책 열기" />
+                                <ui:Button Content="폴더" MinWidth="76" HorizontalAlignment="Stretch" Margin="0,6,0,0" Command="{Binding OpenFolderCommand}" ToolTip="탐색기에서 이 파일이 있는 폴더를 엽니다." AutomationProperties.Name="통계 폴더 열기" />
+                            </StackPanel>
+                            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding SelectedBook.Title}" Style="{StaticResource Heading}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="StatBookTitle" />
+                                <TextBlock Text="{Binding SelectedBook.Authors}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding SelectedSize}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding SelectedBook.Place}" ToolTip="{Binding SelectedBook.Place}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding SelectedBook.Note}" ToolTip="{Binding SelectedBook.Note}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <DataGrid Margin="6,6,6,4" Style="{StaticResource Grid}" RowHeight="38" ItemsSource="{Binding Books}" SelectedItem="{Binding SelectedBook}" AutomationProperties.Name="통계 책 목록">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="파일명" Binding="{Binding FileName, Mode=OneTime}" Width="210" ElementStyle="{StaticResource FirstText}" />
+                            <DataGridTemplateColumn Header="형식" Width="68" SortMemberPath="Format" ClipboardContentBinding="{Binding Format, Mode=OneTime}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><ContentControl Content="{Binding Format, Mode=OneTime}" ContentTemplate="{StaticResource FormatBadge}" Focusable="False" VerticalAlignment="Center" /></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn x:Name="AuthorColumn" Header="저자" Binding="{Binding Authors, Mode=OneTime}" Width="100" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn x:Name="PlaceColumn" Header="위치" HeaderStyle="{StaticResource TargetHeader}" Binding="{Binding Place, Mode=OneTime}" Width="200" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="구분" Binding="{Binding State, Mode=OneTime}" Width="90" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="비고" Binding="{Binding Note, Mode=OneTime}" Width="160" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="권수" Binding="{Binding Volume, Mode=OneTime}" SortMemberPath="VolumeOrder" Width="76" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn Header="시리즈" Binding="{Binding Series, Mode=OneTime}" Width="120" ElementStyle="{StaticResource CellText}" />
+                            <DataGridTextColumn HeaderStyle="{StaticResource NumberHeader}" Header="크기" Binding="{Binding Size, Mode=OneTime, Converter={StaticResource SizeText}}" SortMemberPath="Size" Width="84" ElementStyle="{StaticResource NumberText}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </Grid>
+        <views:JobProgressBar Grid.Row="2" DataContext="{Binding Job}" Margin="0,12,0,0" Visibility="{Binding IsRunning, Converter={StaticResource VisibleIfTrue}}" />
+    </Grid>
+</UserControl>

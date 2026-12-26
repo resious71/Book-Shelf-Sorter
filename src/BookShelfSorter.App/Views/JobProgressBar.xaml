@@ -1,0 +1,12 @@
+<UserControl x:Class="BookShelfSorter.App.Views.JobProgressBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <DockPanel Margin="2,0,2,6">
+            <TextBlock Text="{Binding Text}" />
+            <TextBlock Text="{Binding CurrentFile}" Margin="16,0,0,0" TextTrimming="CharacterEllipsis" Style="{StaticResource Hint}" TextWrapping="NoWrap" />
+        </DockPanel>
+        <ProgressBar Height="5" Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}"
+                     AutomationProperties.Name="진행률" />
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,207 @@
+<UserControl x:Class="BookShelfSorter.App.Views.BookListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <UserControl.Resources>
+        <Style x:Key="SourceCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+            <Setter Property="Background" Value="{DynamicResource SourceWash}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="{TemplateBinding Background}" Padding="7,0,0,0">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SourceFill}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TargetCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+            <Setter Property="Background" Value="{DynamicResource TargetWash}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="{TemplateBinding Background}" Padding="7,0,0,0">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource TargetFill}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="LiveRow" TargetType="DataGridRow" BasedOn="{StaticResource BookRow}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SeriesFill}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Border Style="{StaticResource Card}" Padding="0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <DockPanel Margin="14,12,14,0">
+            <CheckBox DockPanel.Dock="Right" Content="작업 중인 책 따라가기" IsChecked="{Binding IsFollowing}" MinWidth="0" Margin="12,0,0,0" VerticalAlignment="Center"
+                      Visibility="{Binding Job.IsRunning, Converter={StaticResource VisibleIfTrue}}"
+                      ToolTip="지금 처리하는 책이 보이도록 목록을 저절로 스크롤합니다. 직접 스크롤하거나 책을 고르면 꺼집니다." AutomationProperties.Name="작업 중인 책 따라가기" />
+            <ui:Button DockPanel.Dock="Right" Content="고른 책 삭제" Icon="{ui:SymbolIcon Delete24}" Margin="8,0,0,0" VerticalAlignment="Stretch" Command="{Binding RemoveBooksCommand}"
+                       Visibility="{Binding IsSimulation, Converter={StaticResource VisibleIfFalse}}"
+                       ToolTip="고른 책의 파일을 한 번 더 물은 뒤 휴지통으로 보냅니다. Delete 키를 눌러도 됩니다. 여러 권은 Ctrl이나 Shift를 누르고 고릅니다." AutomationProperties.Name="고른 책 삭제" />
+            <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=250}" PlaceholderText="파일명, 제목, 저자, 시리즈, 장르 검색"
+                        Icon="{ui:SymbolIcon Search24}" AutomationProperties.Name="책 검색" />
+            </DockPanel>
+            <ListBox Grid.Row="1" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}" ItemContainerStyle="{StaticResource ChipItem}"
+                     Background="Transparent" BorderThickness="0" Margin="14,10,14,0" Padding="0" AutomationProperties.Name="목록 필터"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" MaxHeight="78">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,0">
+                            <Ellipse Style="{StaticResource Dot}" Tag="{Binding Tone}" />
+                            <TextBlock Text="{Binding Name}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
+                            <TextBlock Text="{Binding Count, StringFormat=N0}" FontWeight="SemiBold" Margin="7,0,0,0"
+                                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <DataGrid x:Name="BookList" Grid.Row="2" Margin="6,6,6,4" ItemsSource="{Binding BooksView}" SelectionChanged="OnSelectionChanged" AutoGenerateColumns="False"
+                      CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" SelectionMode="Extended"
+                      RowHeight="42" FrozenColumnCount="2" BorderThickness="0" Background="Transparent"
+                      GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                      ColumnHeaderStyle="{StaticResource ListHeader}" RowStyle="{StaticResource LiveRow}" PreviewMouseWheel="OnUserScroll" PreviewMouseLeftButtonDown="OnUserScroll" PreviewKeyDown="OnUserScroll"
+                      EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
+                      AutomationProperties.Name="책 목록">
+                <DataGrid.InputBindings>
+                    <KeyBinding Key="Delete" Command="{Binding RemoveBooksCommand}" />
+                </DataGrid.InputBindings>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="포함" Width="58" SortMemberPath="IsIncluded">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsIncluded, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanInclude}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="0" Padding="0"
+                                          AutomationProperties.Name="정리 대상에 포함" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn x:Name="FileColumn" Header="파일명" Binding="{Binding FileName, Mode=OneWay}" Width="240" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTemplateColumn Header="형식" Width="68" SortMemberPath="Format" ClipboardContentBinding="{Binding Format, Mode=OneTime}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ContentControl Content="{Binding Format, Mode=OneTime}" ContentTemplate="{StaticResource FormatBadge}" Focusable="False" VerticalAlignment="Center" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="처리" Width="112" SortMemberPath="ActionText">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Pill}" Tag="{Binding ActionTone}" ToolTip="{Binding Note}">
+                                    <TextBlock Text="{Binding ActionText}" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="장르" Binding="{Binding Genre, Mode=OneWay}" Width="108" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="서브 › 세부 장르" Binding="{Binding SubGenre, Mode=OneWay}" Width="150" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTemplateColumn Header="신뢰도" Width="116" SortMemberPath="ConfidenceOrder">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Pill}" Tag="{Binding ConfidenceTone}">
+                                    <TextBlock Text="{Binding ConfidenceText}" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="확인" Width="60" SortMemberPath="NeedsReview">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Pill}" Tag="Caution" ToolTip="{Binding Review}"
+                                        Visibility="{Binding NeedsReview, Converter={StaticResource VisibleIfTrue}}">
+                                    <TextBlock Text="필요" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="시리즈" Width="135" SortMemberPath="Series" HeaderStyle="{StaticResource SeriesHeader}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Pill}" Tag="{Binding Series}" Background="{DynamicResource SeriesFill}" Margin="0,0,6,0" ToolTip="{Binding Series}">
+                                    <TextBlock Text="{Binding Series}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SeriesInk}" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="권수" Binding="{Binding Volume, Mode=OneWay}" SortMemberPath="VolumeOrder" Width="74" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn x:Name="TargetColumn" Header="이동할 위치" HeaderStyle="{StaticResource TargetHeader}" CellStyle="{StaticResource TargetCell}" Binding="{Binding TargetFolder, Mode=OneWay}" Width="200" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="분류 근거" Binding="{Binding Basis, Mode=OneWay}" Width="230" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTemplateColumn Header="상태" Width="118" SortMemberPath="Status">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Pill}" Tag="{Binding StatusTone, Mode=OneTime}" ToolTip="{Binding Reason, Mode=OneTime}">
+                                    <TextBlock Text="{Binding Status, Mode=OneTime}" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="제목" Binding="{Binding Title, Mode=OneWay}" Width="180" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="저자" Binding="{Binding Authors, Mode=OneWay}" Width="130" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="파일에 적힌 장르" Binding="{Binding Subjects, Mode=OneTime}" Width="150" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="ISBN" Binding="{Binding Isbn, Mode=OneTime}" Width="125" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="크기" Binding="{Binding SizeText, Mode=OneTime}" SortMemberPath="Size" Width="85" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn x:Name="CurrentColumn" Header="현재 위치" HeaderStyle="{StaticResource SourceHeader}" CellStyle="{StaticResource SourceCell}" Binding="{Binding CurrentPlace, Mode=OneTime}" Width="180" IsReadOnly="True" ElementStyle="{StaticResource CellText}" />
+                </DataGrid.Columns>
+            </DataGrid>
+            <!-- 목록이 비었을 때의 사용 순서 -->
+            <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Books.Count}" Value="0" />
+                                    <Condition Binding="{Binding Job.IsRunning}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                    <Border Style="{StaticResource Badge}" Tag="Source"><TextBlock Text="1" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                    <TextBlock Text="소스 폴더에서 정리할 이북이 있는 곳을 고릅니다." VerticalAlignment="Center" Margin="12,0,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                    <Border Style="{StaticResource Badge}" Tag="Target"><TextBlock Text="2" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                    <TextBlock Text="대상 폴더에서 정리한 책을 넣을 곳을 고릅니다." VerticalAlignment="Center" Margin="12,0,0,0" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Border Style="{StaticResource Badge}" Tag="Series"><TextBlock Text="3" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                    <TextBlock Text="{Binding StartHint}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

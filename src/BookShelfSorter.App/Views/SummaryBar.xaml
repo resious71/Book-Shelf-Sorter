@@ -1,0 +1,18 @@
+<UserControl x:Class="BookShelfSorter.App.Views.SummaryBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ItemsControl ItemsSource="{Binding Summary}" Focusable="False">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <WrapPanel />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <Border Style="{StaticResource Pill}" Tag="{Binding Tone}" CornerRadius="8" Padding="12,5,12,6" Margin="0,0,8,0">
+                    <TextBlock FontSize="13"><Run Text="{Binding Label, Mode=OneTime}" /><Run Text=" " /><Run Text="{Binding Value, Mode=OneTime}" FontWeight="SemiBold" /></TextBlock>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>
