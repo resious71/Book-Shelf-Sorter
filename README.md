@@ -5,6 +5,7 @@
 [![릴리즈](https://img.shields.io/github/v/release/resious71/Book-Shelf-Sorter?label=release)](https://github.com/resious71/Book-Shelf-Sorter/releases/latest)
 ![플랫폼](https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-0078D4)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4)
+[![라이선스](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **[⬇ 최신 버전 내려받기](https://github.com/resious71/Book-Shelf-Sorter/releases/latest)** · [사용 설명서](docs/USER_GUIDE.md) · [장르 목록](docs/GENRES.md)
 
@@ -112,4 +113,4 @@ dotnet publish src/BookShelfSorter.App -c Release -r win-x64
 
 ## 라이선스
 
-아직 정하지 않았습니다. 정해지기 전까지 저작권은 저작자에게 있습니다. 함께 쓰는 오픈소스 라이브러리는 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)에 있습니다.
+[MIT 라이선스](LICENSE)로 공개합니다. 저작권 표시를 남기면 자유롭게 쓰고, 고치고, 배포할 수 있습니다. 함께 쓰는 오픈소스 라이브러리는 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)에 있습니다.
