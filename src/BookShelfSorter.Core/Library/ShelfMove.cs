@@ -32,6 +32,10 @@ public static class ShelfMove
     public static MovePlan Plan(MovePlanner planner, TargetLibrary library, IReadOnlyList<ShelfBook> books, string genre, string? subGenre) =>
         planner.Relocate(library, books.SelectMany(x => x.Files.Select(y => (y.File, ShelfPath.For(genre, subGenre, x.Series.Length > 0 ? x.Series : null)))));
 
+    /// <summary>고른 책을 시리즈 하나로 묶은 모습(R90). <see cref="Plan"/>과 <see cref="Groups"/>에 그대로 넘긴다.</summary>
+    public static IReadOnlyList<ShelfBook> Bind(IReadOnlyList<ShelfBook> books, string name, string genre, string? subGenre) =>
+        [.. books.Select(x => x with { Series = ShelfPath.CleanFolderName(name), Genre = genre, SubGenre = GenreCatalog.Show(subGenre), IsGuess = false })];
+
     /// <summary>고른 장르를 기억할 책. 시리즈는 새 권에도 적용되게 묶어서 돌려준다.</summary>
     public static IReadOnlyList<(IReadOnlyList<BookItem> Books, string? SeriesName)> Groups(IReadOnlyList<ShelfBook> books) =>
         [.. books.GroupBy(x => x.Series.Length > 0 ? (object)KeyOf(x) : x).Select(x =>

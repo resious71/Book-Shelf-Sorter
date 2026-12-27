@@ -36,6 +36,9 @@ public sealed partial class ShelfCell(ShelfBook book) : ObservableObject
     public string Authors => Book.Main.Authors;
     /// <summary>표지에 붙이는 형식 표시. 같은 책을 여러 형식으로 갖고 있으면 모두 적는다(R84).</summary>
     public IReadOnlyList<string> Formats { get; } = [.. book.Files.Select(x => x.Format).Distinct()];
+    /// <summary>시리즈에 속한 책의 표지에 붙이는 말(R91). 단권이면 비어 있다.</summary>
+    public string SeriesBadge => Book.Series.Length > 0 ? "Series" : "";
+    public IReadOnlyList<string> Badges => Book.Series.Length > 0 ? [.. Formats, SeriesBadge] : Formats;
     public override string ToString() => Title;
     public string Tip => string.Join(Environment.NewLine, new[] { Title, Authors, Book.Series, Book.Formats }.Where(x => x.Length > 0));
     /// <summary>표지가 없는 책을 구분하는 색. 같은 책은 늘 같은 색이다.</summary>

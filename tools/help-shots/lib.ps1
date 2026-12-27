@@ -63,6 +63,10 @@ function Win($n,$sec=8){$t=[Diagnostics.Stopwatch]::StartNew();do{$w=$A::RootEle
 function Press($r,$n){$b=In $r Button $n;if(-not $b){throw "단추가 없습니다: $n"};if(-not $b.Current.IsEnabled){throw "단추를 누를 수 없습니다: $n"};$b.GetCurrentPattern($InvokeP::Pattern).Invoke();Start-Sleep -Milliseconds 700}
 # 창을 여는 단추는 창이 닫힐 때까지 돌아오지 않으므로 따로 누른다.
 function Open($r,$n){$b=In $r Button $n;if(-not $b){throw "단추가 없습니다: $n"};$b.SetFocus();$ps=[PowerShell]::Create();[void]$ps.AddScript({param($b)$b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()}).AddArgument($b);[void]$ps.BeginInvoke();Start-Sleep -Milliseconds 600}
+Add-Type -Namespace Shots -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);'
+# Ctrl을 누른 채 단추를 누른다. 책장에서 여러 권을 고를 때 쓴다.
+function CtrlPress($r,$n){[Shots.Keys]::keybd_event(0x11,0,0,[UIntPtr]::Zero);try{Start-Sleep -Milliseconds 100;Press $r $n}finally{[Shots.Keys]::keybd_event(0x11,0,2,[UIntPtr]::Zero)}}
+function PickMore($e){$e.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).AddToSelection();Start-Sleep -Milliseconds 400}
 function Pick($e){if(-not $e){throw '고를 항목이 없습니다'};$e.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select();Start-Sleep -Milliseconds 600}
 function Tab($r,$n){Pick (In $r TabItem $n)}
 function Chip($list,$n){Pick (In (In $root List $list) ListItem $n)}

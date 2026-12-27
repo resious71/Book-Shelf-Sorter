@@ -52,6 +52,8 @@
                                             </Grid>
                                         </Border>
                                         <Image Source="{Binding Cover}" Stretch="Uniform" MaxWidth="112" MaxHeight="150" VerticalAlignment="Bottom" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <ContentControl Content="{Binding SeriesBadge, Mode=OneTime}" ContentTemplate="{StaticResource FormatBadge}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,5,0,0"
+                                                        Visibility="{Binding SeriesBadge, Mode=OneTime, Converter={StaticResource VisibleIfPresent}}" />
                                         <ItemsControl ItemsSource="{Binding Formats}" ItemTemplate="{StaticResource FormatBadge}" Focusable="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,5,0" />
                                     </Grid>
                                 </Border>
@@ -225,6 +227,9 @@
                     </UniformGrid>
                     <ui:Button DockPanel.Dock="Bottom" Content="{Binding RemoveText}" Icon="{ui:SymbolIcon Delete24}" HorizontalAlignment="Stretch" Margin="0,8,0,0" Command="{Binding RemoveCommand}"
                                ToolTip="고른 책의 파일을 한 번 더 물은 뒤 휴지통으로 보냅니다. 시리즈도 고른 권만 지웁니다. Delete 키를 눌러도 됩니다." AutomationProperties.Name="책장 책 삭제" />
+                    <ui:Button DockPanel.Dock="Bottom" Content="시리즈로 묶기" Icon="{ui:SymbolIcon BookOpen24}" HorizontalAlignment="Stretch" Margin="0,8,0,0" Command="{Binding MakeSeriesCommand}"
+                               Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}" Visibility="{Binding HasMany, Converter={StaticResource VisibleIfTrue}}"
+                               ToolTip="고른 책을 시리즈 폴더 하나로 옮깁니다. 이름과 위치를 확인한 뒤 옮깁니다." AutomationProperties.Name="책장 시리즈로 묶기" />
                     <!-- 다른 분류로 이동 (R83) -->
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                         <TextBlock Text="다른 분류로 이동" FontWeight="SemiBold" FontSize="12.5" Margin="2,0,0,5" Foreground="{DynamicResource TargetInk}" />
@@ -241,7 +246,7 @@
                         <StackPanel>
                             <TextBlock Text="{Binding Selected.Book.Title}" Style="{StaticResource Heading}" TextWrapping="Wrap" AutomationProperties.AutomationId="ShelfTitle" />
                             <TextBlock Text="{Binding Selected.Book.Main.Authors}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                            <ItemsControl ItemsSource="{Binding Selected.Formats}" ItemTemplate="{StaticResource FormatBadge}" Focusable="False" Margin="0,6,0,10">
+                            <ItemsControl ItemsSource="{Binding Selected.Badges}" ItemTemplate="{StaticResource FormatBadge}" Focusable="False" Margin="0,6,0,10">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             </ItemsControl>
                             <Image Source="{Binding Cover}" Stretch="Uniform" MaxHeight="230" HorizontalAlignment="Center" Margin="0,0,0,12" AutomationProperties.Name="표지" />

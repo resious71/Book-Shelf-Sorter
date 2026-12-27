@@ -13,6 +13,9 @@
     <SolidColorBrush x:Key="SeriesLine" Color="#50457A" />
     <SolidColorBrush x:Key="SeriesInk" Color="#CFC0F9" />
     <SolidColorBrush x:Key="SeriesWash" Color="#332B4E" Opacity="0.5" />
+    <!-- 목록에서 고른 줄(R89) -->
+    <SolidColorBrush x:Key="SelectFill" Color="#24507C" />
+    <SolidColorBrush x:Key="SelectLine" Color="#5BA3E6" />
     <!-- 차트 막대. 예상과 실제는 색약이어도 구분되는 짝이다. -->
     <SolidColorBrush x:Key="ChartBar" Color="#00A888" />
     <SolidColorBrush x:Key="ChartExpected" Color="#338CED" />

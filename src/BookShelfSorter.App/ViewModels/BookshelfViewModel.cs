@@ -2,16 +2,18 @@ using System.Data.Common;
 using System.IO;
 using System.Windows.Input;
 using System.Windows.Media;
+using BookShelfSorter.Core.Classification;
 using BookShelfSorter.Core.Library;
 using BookShelfSorter.Core.Models;
 using BookShelfSorter.Core.Planning;
 using BookShelfSorter.Core.Progress;
+using BookShelfSorter.Core.Series;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace BookShelfSorter.App.ViewModels;
 
-/// <summary>책장 탭(R75). 사용자가 고른 책을 다른 분류로 옮기거나(R83) 지울 때(R85) 말고는 고른 폴더의 책을 읽기만 한다.</summary>
+/// <summary>책장 탭(R75). 사용자가 고른 책을 다른 분류로 옮기거나(R83) 시리즈로 묶거나(R90) 지울 때(R85) 말고는 고른 폴더의 책을 읽기만 한다.</summary>
 public sealed partial class BookshelfViewModel : ObservableObject
 {
     private readonly MainViewModel main;
@@ -365,7 +367,9 @@ public sealed partial class BookshelfViewModel : ObservableObject
         if (isSame) return;
         OnPropertyChanged(nameof(ChosenText));
         OnPropertyChanged(nameof(RemoveText));
+        OnPropertyChanged(nameof(HasMany));
         RemoveCommand.NotifyCanExecuteChanged();
+        MakeSeriesCommand.NotifyCanExecuteChanged();
         LoadPicker();
     }
 
@@ -411,17 +415,47 @@ public sealed partial class BookshelfViewModel : ObservableObject
     {
         MoveCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
+        MakeSeriesCommand.NotifyCanExecuteChanged();
         UndoMoveCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanMove => _chosen.Count > 0 && Picker.IsComplete && main.Execution?.CanMoveShelved == true;
 
     [RelayCommand(CanExecute = nameof(CanMove))]
-    private async Task MoveAsync()
+    private Task MoveAsync()
     {
-        Notice = "";
         var books = Moving();
         var (genre, sub) = (Picker.Genre!.Name, Picker.Path);
+        return RelocateAsync(books, genre, sub, "고른 책을 옮길까요?", "이동", "이미 그 분류에 있습니다. 다른 장르를 골라 주세요.", () => main.RememberGenre(ShelfMove.Groups(books), genre, sub));
+    }
+
+    // ── 시리즈로 묶기 (R90) ──
+
+    private bool CanMakeSeries => _chosen.Count > 1 && main.Execution?.CanMoveShelved == true;
+
+    /// <summary>고른 책을 시리즈 폴더 하나로 옮긴다. 이미 시리즈에 있는 책은 그 시리즈의 모든 권을 함께 묶는다.</summary>
+    [RelayCommand(CanExecute = nameof(CanMakeSeries))]
+    private async Task MakeSeriesAsync()
+    {
+        var books = Moving();
+        var name = SeriesName.Suggest(_chosen.Select(x => x.Book.Series), [.. _chosen.Select(x => new BookItem(x.Book.Main.File))]);
+        // 이미 있는 시리즈에 더하는 것이면 그 시리즈가 있는 곳, 아니면 고른 책이 가장 많은 곳에 둔다.
+        var place = books.Where(x => main.Settings.Genres.Any(y => y.Name == x.Genre)).GroupBy(x => (x.Genre, x.SubGenre))
+            .OrderByDescending(x => x.Any(y => y.Series == name)).ThenByDescending(x => x.Count()).FirstOrDefault()?.Key;
+        var picker = new GenrePicker();
+        picker.Set(main.Settings.Genres, place?.Genre, place?.SubGenre ?? "");
+        var request = new SeriesRequest($"고른 책 {_chosen.Count:N0}권을 시리즈로 묶습니다", [.. books.Select(x => x.Title)],
+            (books.Count > _chosen.Count ? $"같은 시리즈의 다른 권까지 모두 {books.Count:N0}권을 묶습니다. " : "") + "다음 창에서 옮길 위치를 한 번 더 확인합니다.", picker) { Name = name };
+        if (!main.AskSeries(request) || !CanMakeSeries) return;
+        var (genre, sub) = (picker.Genre!.Name, picker.Path);
+        var bound = ShelfMove.Bind(books, request.Name, genre, sub);
+        await RelocateAsync(bound, genre, sub, "시리즈로 묶을까요?", "묶기", "이미 그 시리즈로 묶여 있습니다.", () => main.RememberSeries(ShelfMove.Groups(bound), genre, sub));
+    }
+
+    /// <summary>옮길 위치를 보여주고 확인을 받은 뒤 옮긴다.</summary>
+    private async Task RelocateAsync(IReadOnlyList<ShelfBook> books, string genre, string? sub, string question, string action, string nothing, Action remember)
+    {
+        Notice = "";
         if (ShelfMove.FindRoot(Folder, main.Target, books) is not { } root)
         {
             Notice = "대상 폴더 밖의 책이 섞여 있어 옮길 수 없습니다. 대상 폴더에 있는 책만 고르거나, 밖의 책은 [실제 작업] 탭에서 정리해 주세요.";
@@ -438,11 +472,11 @@ public sealed partial class BookshelfViewModel : ObservableObject
         var moves = plan.Movable.ToList();
         if (moves.Count == 0)
         {
-            Notice = plan.Moves.FirstOrDefault(x => x.Kind == MoveKind.Blocked)?.Note ?? "이미 그 분류에 있습니다. 다른 장르를 골라 주세요.";
+            Notice = plan.Moves.FirstOrDefault(x => x.Kind == MoveKind.Blocked)?.Note ?? nothing;
             return;
         }
-        if (!await main.Confirm("고른 책을 옮길까요?", Describe(books, plan, moves, root), "이동", "취소") || !CanMove) return;
-        var (text, hasMoved) = await main.Execution.MoveShelvedAsync(plan, () => main.RememberGenre(ShelfMove.Groups(books), genre, sub));
+        if (!await main.Confirm(question, Describe(books, plan, moves, root), action, "취소") || main.Execution?.CanMoveShelved != true) return;
+        var (text, hasMoved) = await main.Execution.MoveShelvedAsync(plan, remember);
         Notice = text;
         CanUndoMove = hasMoved;
         if (!hasMoved) return;
@@ -476,6 +510,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
 
     /// <summary>책 정보의 제목. 여러 권을 골랐으면 몇 권인지 보여준다.</summary>
     public string ChosenText => _chosen.Count > 1 ? $"{_chosen.Count:N0}권 고름" : "책 정보";
+    public bool HasMany => _chosen.Count > 1;
     public string RemoveText => _chosen.Count > 1 ? $"고른 책 {_chosen.Count:N0}권 삭제" : "이 책 삭제";
 
     private bool CanRemove => _chosen.Count > 0 && main.Execution?.CanRemoveDuplicates == true;

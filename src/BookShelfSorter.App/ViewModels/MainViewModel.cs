@@ -65,6 +65,8 @@ public sealed partial class MainViewModel : ObservableObject
     public AiAccess Ai { get; }
     /// <summary>제목, 내용, 실행 단추와 취소 단추의 이름을 받아 사용자에게 확인한다.</summary>
     public Func<string, string, string, string, Task<bool>> Confirm { get; set; } = (_, _, _, _) => Task.FromResult(false);
+    /// <summary>시리즈 이름을 묻는다. 취소하면 false.</summary>
+    public Func<SeriesRequest, bool> AskSeries { get; set; } = _ => false;
     public ContentComparer Comparer { get; } = new();
     public MovePlanner Planner { get; }
     public SimulationStore Simulations { get; }
@@ -135,6 +137,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>책장에서 옮기는 책의 장르를 기억한다(R83). 옮긴 뒤에도 기록이 새 위치를 따라간다.</summary>
     public void RememberGenre(IReadOnlyList<(IReadOnlyList<BookItem> Books, string? SeriesName)> groups, string genre, string? subGenre) => _corrections.Save(groups, genre, subGenre);
+
+    /// <summary>책장에서 묶은 시리즈를 기억한다(R90). 저자가 달라도 재분류할 때 나뉘지 않는다.</summary>
+    public void RememberSeries(IReadOnlyList<(IReadOnlyList<BookItem> Books, string? SeriesName)> groups, string genre, string? subGenre)
+    {
+        _corrections.Save(groups, genre, subGenre);
+        foreach (var (books, name) in groups) _corrections.SaveSeries(books, name, isRename: false);
+    }
 
     private async Task ReclassifyAsync(BookListViewModel? first)
     {

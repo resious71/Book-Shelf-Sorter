@@ -27,6 +27,7 @@ public partial class MainWindow : FluentWindow
                 ShowInFront(); // 알림 영역에 숨어 있으면 묻는 창이 보이지 않는다.
                 return ConfirmBox.ShowAsync(this, title, text, action, cancel);
             };
+            Model.AskSeries = x => new SeriesWindow(x) { Owner = this }.ShowDialog() == true;
             Model.IsInFront = () => IsVisible && Application.Current.Windows.OfType<Window>().Any(x => x.IsActive);
             Model.Notified += x => Tray().Show(x);
             Model.PropertyChanged += (_, e) =>

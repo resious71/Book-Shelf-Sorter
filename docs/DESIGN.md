@@ -1,7 +1,7 @@
 # Book Shelf Sorter 설계안
 
 - 상태: **승인됨** (2026-12-25, D1~D4 모두 추천안대로)
-- 기준: [REQUIREMENTS.md](REQUIREMENTS.md) R1~R86, [GENRES.md](GENRES.md)
+- 기준: [REQUIREMENTS.md](REQUIREMENTS.md) R1~R91, [GENRES.md](GENRES.md)
 - 외부 서비스와 가격은 2026-12-25에 확인했다. "추정"으로 표시한 값은 측정하거나 공식 확인한 값이 아니다.
 
 ## 1. 결정 사항
@@ -354,6 +354,10 @@ winget install Microsoft.DotNet.SDK.10
 | R84 | - | 확인 목록, 책장, 통계(`FormatBadge`) | 완료 후 추가 |
 | R85 | Execution(`BookRemover`) | 책장 | 완료 후 추가 |
 | R86 | - | 메인 화면 오른쪽 위 | 완료 후 추가 |
+| R87 | Series(`SeriesName`) | 확인 목록, `SeriesWindow` | 완료 후 추가 |
+| R88, R89 | - | 확인 목록 | 완료 후 추가 |
+| R90 | Library(`ShelfMove.Bind`) | 책장, `SeriesWindow` | 완료 후 추가 |
+| R91 | - | 책장(`FormatBadge`) | 완료 후 추가 |
 
 ## 12. 남은 위험
 

@@ -1002,6 +1002,7 @@ public sealed partial class BookListViewModel : ObservableObject
         HasSelection = rows.Count > 0;
         OnPropertyChanged(nameof(RemoveText));
         RemoveBooksCommand.NotifyCanExecuteChanged();
+        MakeSeriesCommand.NotifyCanExecuteChanged();
         SelectedBook = rows.Count == 1 ? rows[0] : null;
         SelectionText = rows.Count > 1 ? $"{rows.Count:N0}개를 골랐습니다" : "";
         LoadEditor();
@@ -1033,7 +1034,7 @@ public sealed partial class BookListViewModel : ObservableObject
             EditSubGenre = subs.Select(x => x is null ? GenreCatalog.Other : GenreCatalog.ParentOf(x)).Distinct().ToList() is [var parent] ? parent : null;
             if (EditSubGenre is not null) EditDetail = subs is [var sub] ? GenreCatalog.DetailOf(sub) ?? GenreCatalog.Other : null;
         }
-        EditSeries = results.Select(x => x.Series).OfType<string>().FirstOrDefault() ?? results.FirstOrDefault()?.Item.SeriesTitle ?? "";
+        EditSeries = SuggestSeries(results);
         var files = results.Select(x => x.Group).Distinct().Sum(x => x.Count);
         EditScope = results.Count switch
         {
@@ -1045,6 +1046,7 @@ public sealed partial class BookListViewModel : ObservableObject
         ApplyGenreCommand.NotifyCanExecuteChanged();
         ClearEditsCommand.NotifyCanExecuteChanged();
         BindSeriesCommand.NotifyCanExecuteChanged();
+        MakeSeriesCommand.NotifyCanExecuteChanged();
         RenameSeriesCommand.NotifyCanExecuteChanged();
         UnbindSeriesCommand.NotifyCanExecuteChanged();
     }
@@ -1074,6 +1076,22 @@ public sealed partial class BookListViewModel : ObservableObject
     {
         var books = _selection.Where(x => x.IsEdited).SelectMany(x => x.Result!.Group).Distinct().ToList();
         return _main.ChangeCorrectionsAsync(this, x => x.Remove(books));
+    }
+
+    private static string SuggestSeries(IReadOnlyList<ClassifiedBook> books) => SeriesName.Suggest(books.Select(x => x.Series), [.. books.Select(x => x.Item)]);
+    private bool CanMakeSeries => SelectedResults.Count(x => !IsFixed(x.Item)) > 0 && SelectedResults.Count > 1;
+
+    /// <summary>고른 여러 권을 시리즈로 묶는다. 이름을 묻는 창을 연다(R87).</summary>
+    [RelayCommand(CanExecute = nameof(CanMakeSeries))]
+    private Task MakeSeriesAsync()
+    {
+        var results = SelectedResults;
+        var all = results.SelectMany(x => x.Group).Distinct().Count();
+        var request = new SeriesRequest($"고른 책 {results.Count:N0}개를 시리즈로 묶습니다", [.. results.Select(x => x.Item.Book.FileName)],
+            (all > results.Count ? $"함께 묶여 있던 책까지 모두 {all:N0}개가 한 시리즈가 됩니다. " : "") + "파일은 아직 옮기지 않습니다. 목록의 이동할 위치만 바뀝니다.") { Name = SuggestSeries(results) };
+        if (!_main.AskSeries(request)) return Task.CompletedTask;
+        EditSeries = request.Name;
+        return BindSeriesAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanBindSeries))]

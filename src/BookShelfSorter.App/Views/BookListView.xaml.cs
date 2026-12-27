@@ -16,6 +16,33 @@ public partial class BookListView : UserControl
             ArrangeColumns();
         };
         IsVisibleChanged += (_, _) => Follow();
+        ((System.Collections.Specialized.INotifyCollectionChanged)BookList.Items).CollectionChanged += (_, _) => Renumber();
+    }
+
+    // ── 번호 (R88) ──
+
+    private readonly HashSet<DataGridRow> _rows = [];
+    private bool _isRenumbering;
+
+    private void OnLoadingRow(object? sender, DataGridRowEventArgs e)
+    {
+        _rows.Add(e.Row);
+        e.Row.Tag = e.Row.GetIndex() + 1;
+    }
+
+    private void OnUnloadingRow(object? sender, DataGridRowEventArgs e) => _rows.Remove(e.Row);
+
+    /// <summary>책이 늘거나 줄면 화면에 있는 줄의 번호를 다시 매긴다. 잇달아 바뀌면 한 번만 한다.</summary>
+    private void Renumber()
+    {
+        if (_isRenumbering) return;
+        _isRenumbering = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+        {
+            _isRenumbering = false;
+            foreach (var row in _rows)
+                if (row.GetIndex() is var index and >= 0) row.Tag = index + 1;
+        });
     }
 
     // ── 자동 스크롤 (R73) ──
@@ -60,11 +87,11 @@ public partial class BookListView : UserControl
         if (!model.IsSimulation && !model.IsReclassify)
         {
             CurrentColumn.DisplayIndex = BookList.Columns.Count - 1;
-            TargetColumn.DisplayIndex = 3; // 실행하기 전에 어디로 가는지 먼저 보이게 한다.
+            TargetColumn.DisplayIndex = 4; // 실행하기 전에 어디로 가는지 먼저 보이게 한다.
             return;
         }
-        CurrentColumn.DisplayIndex = 3;
-        TargetColumn.DisplayIndex = 4;
+        CurrentColumn.DisplayIndex = 4;
+        TargetColumn.DisplayIndex = 5;
         FileColumn.Width = 200;
         CurrentColumn.Width = 130;
         TargetColumn.Width = 230;

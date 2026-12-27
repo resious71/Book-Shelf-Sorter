@@ -30,6 +30,8 @@ function Do-Work{
  Pick (Row '제목만 있는 책.epub');Snap 'edit-genre-done' $root @((Row '제목만 있는 책.epub'))
  Pick (Row '셜록 홈즈 1.epub')
  Snap 'edit-series' $root @((In $root Edit '시리즈 이름'),(B '시리즈로 묶기'),(B '시리즈에서 풀기'),(B '시리즈 이름 변경')) @((In $root Image '표지'),(B '시리즈 이름 변경'),(B '시리즈로 묶기'),(In $root ComboBox '장르'),(B '장르 목록 편집')) 24
+ Pick (Row '운수 좋은 날.epub');PickMore (Row '홍길동전.epub');Snap 'make-series' $root @((Row '홍길동전.epub'),(B '고른 책 시리즈로 묶기'))
+ Open $root '고른 책 시리즈로 묶기';$c=Win '시리즈로 묶기 - Book Shelf Sorter';Type-In $c '묶을 시리즈 이름' '한국 소설 모음';Snap 'make-series-name' $c @((In $c Edit '묶을 시리즈 이름'),(In $c Button '이 이름으로 묶기'));Press $c '취소'
  $a=Row '운수 좋은 날.epub';Pick $a;Snap 'delete-books' $root @((Row '운수 좋은 날.epub'),(B '고른 책 삭제'))
  Open $root '고른 책 삭제';$c=Win '고른 책을 휴지통으로 보낼까요?';Snap 'delete-confirm' $c @((In $c Button '휴지통으로 보내기'));Press $c '취소'
  Open $root '중복 삭제';$w=Win '중복 골라 삭제 - Book Shelf Sorter';$x=$w.FindFirst('Descendants',(Cond ControlType $CT::ListItem)).FindFirst('Descendants',(Cond ControlType $CT::CheckBox));$x.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle();Start-Sleep -Milliseconds 400
@@ -88,6 +90,10 @@ function Do-Shelf{
  Snap 'shelf-move' $root @((B '삼국지 1권'),@((In $root ComboBox '옮길 장르'),(In $root ComboBox '옮길 서브 장르'),(In $root ComboBox '옮길 세부 장르')),(B '이 분류로 이동'))
  Open $root '이 분류로 이동';$c=Win '고른 책을 옮길까요?';Snap 'shelf-move-confirm' $c @((In $c Button '이동'));Press $c '취소'
  Press $root '삼국지 2권';Snap 'shelf-delete' $root @((B '삼국지 2권'),(B '책장 책 삭제'))
+ Chip '장르 탭' '미분류';Start-Sleep 1;Press $root '백범일지';CtrlPress $root '알 수 없는 책'
+ Snap 'shelf-series' $root @((B '백범일지'),(B '책장 시리즈로 묶기'))
+ Open $root '책장 시리즈로 묶기';$c=Win '시리즈로 묶기 - Book Shelf Sorter';Type-In $c '묶을 시리즈 이름' '나의 기록';Combo $c '시리즈 장르' '역사';Snap 'shelf-series-name' $c @((In $c Edit '묶을 시리즈 이름'),@((In $c ComboBox '시리즈 장르'),(In $c ComboBox '시리즈 서브 장르'),(In $c ComboBox '시리즈 세부 장르')),(In $c Button '이 이름으로 묶기'));Press $c '취소'
+ Chip '장르 탭' '전체';Start-Sleep 1
  Pick (In (In $root Tree '책장 폴더') TreeItem '소설');Pick (In (In $root Tree '책장 폴더') TreeItem '판타지');Start-Sleep -Milliseconds 700;Pick (In (In $root Tree '책장 폴더') TreeItem '정통 판타지');Start-Sleep 1
  Snap 'shelf-folder' $root @((In (In $root Tree '책장 폴더') TreeItem '정통 판타지'),(Id $root 'ShelfPlace'),(B '상위 폴더'))
  Chip '장르 탭' '소설';Type-In $root '책장 검색' '삼국지';Start-Sleep 1;Press $root '삼국지 2권';Start-Sleep 1

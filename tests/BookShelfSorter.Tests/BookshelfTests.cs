@@ -2,8 +2,10 @@ using BookShelfSorter.Core.Classification;
 using BookShelfSorter.Core.Execution;
 using BookShelfSorter.Core.Library;
 using BookShelfSorter.Core.Metadata;
+using BookShelfSorter.Core.Models;
 using BookShelfSorter.Core.Planning;
 using BookShelfSorter.Core.Scanning;
+using BookShelfSorter.Core.Series;
 using BookShelfSorter.Core.Storage;
 
 namespace BookShelfSorter.Tests;
@@ -15,8 +17,8 @@ public sealed class BookshelfTests : IDisposable
     public void Dispose() => _temp.Dispose();
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private void Book(string path, string title, string subject = "") =>
-        _temp.Write(path, SampleBooks.Epub($"<dc:title>{title}</dc:title><dc:creator>김하나</dc:creator>{(subject.Length > 0 ? $"<dc:subject>{subject}</dc:subject>" : "")}", ("a.txt", path)));
+    private void Book(string path, string title, string subject = "", string author = "김하나") =>
+        _temp.Write(path, SampleBooks.Epub($"<dc:title>{title}</dc:title><dc:creator>{author}</dc:creator>{(subject.Length > 0 ? $"<dc:subject>{subject}</dc:subject>" : "")}", ("a.txt", path)));
 
     private async Task<IReadOnlyList<ShelfBook>> Read()
     {
@@ -106,6 +108,45 @@ public sealed class BookshelfTests : IDisposable
 
         Assert.Equal(3, Runner().Undo(job.Id, new RunControl(), null).Undone);
         Assert.Equal(before, Files());
+    }
+
+    [Fact]
+    public async Task Chosen_books_become_one_series_that_survives_reclassifying()
+    {
+        Book("books/소설/판타지/기타/빛의 문.epub", "빛의 문", author: "김하나");
+        Book("books/소설/SF/기타/어둠의 문.epub", "어둠의 문", author: "이두리");
+        Book("books/소설/SF/기타/그대로.epub", "그대로");
+        var (before, all) = (Files(), await Read());
+
+        var bound = ShelfMove.Bind([.. all.Where(x => x.Title.EndsWith('문'))], "문: 연작", "소설", "판타지");
+        var corrections = new CorrectionStore(_temp.At("data"));
+        var group = Assert.Single(ShelfMove.Groups(bound));
+        Assert.Equal((2, "문 연작"), (group.Books.Count, group.SeriesName));
+        corrections.Save([group], "소설", "판타지");
+        corrections.SaveSeries(group.Books, group.SeriesName, isRename: false);
+        var job = Runner().Run(Runner().Create(Move(bound, "소설", "판타지"), false, true), new RunControl(), null);
+        Assert.Equal(2, job.Done);
+        Assert.Equal(["소설/SF/기타/그대로.epub", "소설/판타지/기타/문 연작/빛의 문.epub", "소설/판타지/기타/문 연작/어둠의 문.epub"], Files());
+
+        // 저자가 달라도 다시 분류할 때 나뉘지 않는다.
+        var shelf = (await Read()).Where(x => x.Series == "문 연작").SelectMany(x => x.Files).Select(x => new BookItem(x.File, new ShelfLocation("소설", "판타지", "문 연작"), @"소설\판타지\기타\문 연작")).ToList();
+        Assert.Equal(2, shelf.Count);
+        var series = Assert.Single(SeriesGrouper.Group(shelf, corrections.FindSeriesEdits(shelf, Ct)).Groups);
+        Assert.Equal(("문 연작", 2), (series.Name, series.Books.Count));
+
+        Assert.Equal(2, Runner().Undo(job.Id, new RunControl(), null).Undone);
+        Assert.Equal(before, Files());
+    }
+
+    [Theory]
+    [InlineData("해리 포터와", "해리 포터와 마법사의 돌", "해리 포터와 비밀의 방")]
+    [InlineData("용의 숲", "용의 숲 1", "용의 숲 2")]
+    [InlineData("바다", "바다", "바람")]
+    public void Series_name_starts_from_what_the_titles_share(string expected, params string[] names)
+    {
+        List<BookItem> books = [.. names.Select(x => new BookItem(new ScannedBook { FullPath = $@"C:\b\{x}.epub", Extension = ".epub", Size = 1, LastWriteTimeUtc = default, Status = BookStatus.Ready }))];
+        Assert.Equal(expected, SeriesName.Suggest([], books));
+        Assert.Equal("이미 있는 시리즈", SeriesName.Suggest([null, "", "이미 있는 시리즈"], books));
     }
 
     [Fact]

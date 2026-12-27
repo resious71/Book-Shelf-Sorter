@@ -16,7 +16,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource SourceFill}" />
+                    <Setter Property="Background" Value="Transparent" />
                     <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                 </Trigger>
             </Style.Triggers>
@@ -34,10 +34,16 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource TargetFill}" />
+                    <Setter Property="Background" Value="Transparent" />
                     <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                 </Trigger>
             </Style.Triggers>
+        </Style>
+        <Style x:Key="RowNumber" TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Margin" Value="0,0,12,0" />
         </Style>
         <Style x:Key="LiveRow" TargetType="DataGridRow" BasedOn="{StaticResource BookRow}">
             <Style.Triggers>
@@ -62,6 +68,9 @@
             <ui:Button DockPanel.Dock="Right" Content="{Binding RemoveText}" Icon="{ui:SymbolIcon Delete24}" Margin="8,0,0,0" VerticalAlignment="Stretch" Command="{Binding RemoveBooksCommand}"
                        Visibility="{Binding IsSimulation, Converter={StaticResource VisibleIfFalse}}"
                        ToolTip="고른 책의 파일을 한 번 더 물은 뒤 휴지통으로 보냅니다. Delete 키를 눌러도 됩니다. 여러 권은 Ctrl이나 Shift를 누르고 고릅니다." AutomationProperties.Name="고른 책 삭제" />
+            <ui:Button DockPanel.Dock="Right" Content="시리즈로 묶기" Icon="{ui:SymbolIcon BookOpen24}" Margin="8,0,0,0" VerticalAlignment="Stretch" Command="{Binding MakeSeriesCommand}"
+                       Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}"
+                       ToolTip="고른 여러 권을 시리즈 하나로 묶습니다. 여러 권은 Ctrl이나 Shift를 누르고 고릅니다." AutomationProperties.Name="고른 책 시리즈로 묶기" />
             <ui:TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=250}" PlaceholderText="파일명, 제목, 저자, 시리즈, 장르 검색"
                         Icon="{ui:SymbolIcon Search24}" AutomationProperties.Name="책 검색" />
             </DockPanel>
@@ -86,7 +95,7 @@
             </ListBox>
             <DataGrid x:Name="BookList" Grid.Row="2" Margin="6,6,6,4" ItemsSource="{Binding BooksView}" SelectionChanged="OnSelectionChanged" AutoGenerateColumns="False"
                       CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column" SelectionMode="Extended"
-                      RowHeight="42" FrozenColumnCount="2" BorderThickness="0" Background="Transparent"
+                      RowHeight="42" FrozenColumnCount="3" LoadingRow="OnLoadingRow" UnloadingRow="OnUnloadingRow" BorderThickness="0" Background="Transparent"
                       GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
                       ColumnHeaderStyle="{StaticResource ListHeader}" RowStyle="{StaticResource LiveRow}" PreviewMouseWheel="OnUserScroll" PreviewMouseLeftButtonDown="OnUserScroll" PreviewKeyDown="OnUserScroll"
                       EnableRowVirtualization="True" EnableColumnVirtualization="True"
@@ -97,6 +106,8 @@
                     <KeyBinding Key="Delete" Command="{Binding RemoveBooksCommand}" />
                 </DataGrid.InputBindings>
                 <DataGrid.Columns>
+                    <!-- 지금 보이는 순서의 번호(R88). 정렬하거나 걸러도 1부터 매긴다. -->
+                    <DataGridTextColumn Header="번호" Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=DataGridRow}, StringFormat=N0}" Width="54" IsReadOnly="True" CanUserSort="False" ElementStyle="{StaticResource RowNumber}" />
                     <DataGridTemplateColumn Header="포함" Width="58" SortMemberPath="IsIncluded">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
