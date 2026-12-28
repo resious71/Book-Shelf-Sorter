@@ -24,9 +24,20 @@ public partial class BookshelfView : UserControl
 
     private BookshelfViewModel Model => (BookshelfViewModel)DataContext;
 
-    private void OnPlaceChanged()
+    private void OnPlaceChanged(int row)
     {
-        if (FindScroll(Shelves) is { } scroll) scroll.ScrollToTop();
+        if (FindScroll(Shelves) is not { } scroll) return;
+        scroll.ScrollToTop();
+        if (row == 0) return;
+        Shelves.UpdateLayout();
+        if (FindPanel(scroll) is { } panel && row < Shelves.Items.Count) panel.BringIndexIntoViewPublic(row);
+    }
+
+    private static VirtualizingStackPanel? FindPanel(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            if (VisualTreeHelper.GetChild(parent, i) is var child && (child as VirtualizingStackPanel ?? FindPanel(child)) is { } found) return found;
+        return null;
     }
 
     private static ScrollViewer? FindScroll(DependencyObject parent)
@@ -53,7 +64,7 @@ public partial class BookshelfView : UserControl
 
     private void OnBookDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is ShelfCell cell) Model.OpenFileCommand.Execute(cell);
+        if (((FrameworkElement)sender).DataContext is ShelfCell { IsSeries: false } cell && cell == _first) Model.OpenFileCommand.Execute(cell);
     }
 
     private void OnFolderSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -71,10 +82,17 @@ public partial class BookshelfView : UserControl
     private const string BookFormat = "BookShelfSorter.ShelfBooks";
     private static readonly TimeSpan ExpandDelay = TimeSpan.FromMilliseconds(600);
     private Point? _pressed;
+    private ShelfCell? _first;
     private object? _dropped, _hovered;
     private long _hoverStart;
 
-    private void OnBookPressed(object sender, MouseButtonEventArgs e) => _pressed = e.ClickCount == 1 ? e.GetPosition(this) : null;
+    private void OnBookPressed(object sender, MouseButtonEventArgs e)
+    {
+        _pressed = e.ClickCount == 1 ? e.GetPosition(this) : null;
+        var cell = ((FrameworkElement)sender).DataContext as ShelfCell;
+        if (e.ClickCount == 1) _first = cell;
+        else if (cell != _first) e.Handled = true; // 시리즈를 두 번 누르면, 펼쳐져 그 자리에 온 책이 눌리지 않게 한다.
+    }
 
     private void OnBookMoved(object sender, MouseEventArgs e)
     {

@@ -36,13 +36,11 @@ public static class ShelfMove
     /// <summary>시리즈는 나뉘지 않게 모든 권을 함께 고른다.</summary>
     public static IReadOnlyList<ShelfBook> WithSeries(IReadOnlyList<ShelfBook> chosen, IReadOnlyList<ShelfBook> all)
     {
-        var series = chosen.Where(x => x.Series.Length > 0).Select(KeyOf).ToHashSet();
+        var series = chosen.Where(x => x.Series.Length > 0).Select(x => x.SeriesKey).ToHashSet();
         // 책장을 다시 읽으면 같은 책도 새로 만들어지므로 파일로 비교한다.
         var single = chosen.Where(x => x.Series.Length == 0).Select(x => x.Main.File.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return [.. all.Where(x => x.Series.Length == 0 ? single.Contains(x.Main.File.FullPath) : series.Contains(KeyOf(x)))];
+        return [.. all.Where(x => x.Series.Length == 0 ? single.Contains(x.Main.File.FullPath) : series.Contains(x.SeriesKey))];
     }
-
-    private static (string, string, string, bool) KeyOf(ShelfBook x) => (x.Genre, x.SubGenre, x.Series.ToUpperInvariant(), x.IsGuess);
 
     /// <summary>장르 폴더를 만들 기준 폴더. 정리된 책은 대상 폴더 안에서, 그 밖의 책장은 책장 폴더 안에서 옮긴다.</summary>
     /// <returns>대상 폴더의 책과 그 밖의 책이 섞여 정할 수 없으면 null.</returns>
@@ -83,8 +81,8 @@ public static class ShelfMove
     /// <summary>책을 넣을 수 있는 시리즈(R93). 장르 목록에 없는 곳의 시리즈와, 옮길 책이 이미 들어 있는 시리즈는 뺀다.</summary>
     public static IReadOnlyList<ShelfSeries> SeriesFor(IReadOnlyList<ShelfBook> moving, IReadOnlyList<ShelfBook> all, IReadOnlyList<GenreDefinition> genres)
     {
-        var own = moving.Where(x => x.Series.Length > 0).Select(KeyOf).ToHashSet();
-        return [.. all.Where(x => x.Series.Length > 0 && genres.Any(y => y.Name == x.Genre)).GroupBy(KeyOf).Where(x => !own.Contains(x.Key)).Select(x =>
+        var own = moving.Where(x => x.Series.Length > 0).Select(x => x.SeriesKey).ToHashSet();
+        return [.. all.Where(x => x.Series.Length > 0 && genres.Any(y => y.Name == x.Genre)).GroupBy(x => x.SeriesKey).Where(x => !own.Contains(x.Key)).Select(x =>
         {
             var first = x.First();
             return new ShelfSeries(first.Series, first.Genre, first.SubGenre is "" or GenreCatalog.Other ? null : first.SubGenre.Replace(" › ", GenreCatalog.Separator.ToString()), [.. x]);
@@ -96,7 +94,7 @@ public static class ShelfMove
 
     /// <summary>고른 장르를 기억할 책. 시리즈는 새 권에도 적용되게 묶어서 돌려준다.</summary>
     public static IReadOnlyList<(IReadOnlyList<BookItem> Books, string? SeriesName)> Groups(IReadOnlyList<ShelfBook> books) =>
-        [.. books.GroupBy(x => x.Series.Length > 0 ? (object)KeyOf(x) : x).Select(x =>
+        [.. books.GroupBy(x => x.Series.Length > 0 ? (object)x.SeriesKey : x).Select(x =>
         {
             var name = x.First().Series is { Length: > 0 } series ? series : null;
             var place = name is null ? null : new ShelfLocation(x.First().Genre, null, name);

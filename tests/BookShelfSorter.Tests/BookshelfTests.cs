@@ -224,6 +224,37 @@ public sealed class BookshelfTests : IDisposable
         Assert.Equal(before, Files());
     }
 
+    [Fact]
+    public async Task Volumes_can_be_told_apart_without_book_information()
+    {
+        foreach (var x in new[] { "끝없는 길 1.txt", "끝없는 길 2.txt", "끝없는 길 10.txt" }) _temp.Write($"books/만화/기타/끝없는 길/{x}", System.Text.Encoding.UTF8.GetBytes(x));
+        Book("books/만화/기타/별 이야기/별 이야기 1.epub", "별 이야기 1");
+        Book("books/만화/기타/별 이야기/별 이야기 2.epub", "별 이야기 2");
+        Book("books/만화/기타/긴 노래/긴 노래 2부 3권.epub", "긴 노래 2부 3권");
+        Assert.Equal(["긴 노래 2부 3권", "끝없는 길 1권", "끝없는 길 2권", "끝없는 길 10권", "별 이야기 1", "별 이야기 2"], (await Read()).Select(x => x.Title));
+    }
+
+    [Fact]
+    public async Task Series_takes_one_place_on_the_shelf()
+    {
+        foreach (var x in new[] { "용의 숲 1", "용의 숲 2", "용의 숲 3" }) Book($"books/소설/판타지/기타/용의 숲/{x}.epub", x);
+        Book("books/소설/판타지/기타/혼자/혼자 1.epub", "혼자 1");
+        Book("books/소설/판타지/기타/다른 책.epub", "다른 책");
+        Book("books/만화/기타/용의 숲/용의 숲 1.epub", "용의 숲 1", author: "이두리");
+        Book("books/만화/기타/용의 숲/용의 숲 2.epub", "용의 숲 2", author: "이두리");
+        var all = await Read();
+        static string[] Tiles(IReadOnlyList<ShelfBook> books, string folder) => [.. Bookshelf.Stack(books, folder).Select(x => $"{x[0].Genre} {x[0].Title} {x.Count}").Order(StringComparer.Ordinal)];
+
+        // 장르가 다르면 이름이 같아도 다른 시리즈이고, 한 권뿐인 시리즈는 책 그대로 둔다.
+        Assert.Equal(["만화 용의 숲 1 2", "소설 다른 책 1", "소설 용의 숲 1 3", "소설 혼자 1 1"], Tiles(all, ""));
+        Assert.Equal(all.Count, Bookshelf.Stack(all, "").Sum(x => x.Count));
+        // 시리즈의 폴더를 고르면 모든 권을 보여준다.
+        var folder = @"소설\판타지\기타\용의 숲";
+        Assert.Equal(["소설 용의 숲 1 1", "소설 용의 숲 2 1", "소설 용의 숲 3 1"], Tiles([.. all.Where(x => x.IsIn(folder))], folder));
+        // 한 칸에 모은 책과 함께 옮기는 책이 같다.
+        foreach (var stack in Bookshelf.Stack(all, "").Where(x => x.Count > 1)) Assert.Equal(stack, ShelfMove.WithSeries([stack[0]], all));
+    }
+
     [Theory]
     [InlineData("해리 포터와", "해리 포터와 마법사의 돌", "해리 포터와 비밀의 방")]
     [InlineData("용의 숲", "용의 숲 1", "용의 숲 2")]

@@ -84,8 +84,9 @@ function Do-Run{
  (In $root CheckBox '빠진 권만 보기').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle();Type-In $root '통계 책 검색' '셜록';Start-Sleep -Milliseconds 600;Snap 'stats-search' $root @((In $root Edit '통계 책 검색'),(In $root DataGrid '통계 책 목록'),(B '통계를 CSV로 내보내기'))
 }
 function Do-Shelf{
- Tab $root '책장';$t=[Diagnostics.Stopwatch]::StartNew();while(-not (In $root Button '삼국지 1권') -and $t.Elapsed.TotalSeconds -lt 20){Start-Sleep -Milliseconds 300};Start-Sleep 2
- Snap 'shelf' $root @((B '책장 폴더 고르기'),(In $root List '장르 탭'),(In $root Tree '책장 폴더'),(In $root Edit '책장 검색'),(B '삼국지 1권'))
+ Tab $root '책장';$t=[Diagnostics.Stopwatch]::StartNew();while(-not (In $root Button '삼국지 시리즈 5권') -and $t.Elapsed.TotalSeconds -lt 20){Start-Sleep -Milliseconds 300};Start-Sleep 2
+ Snap 'shelf' $root @((B '책장 폴더 고르기'),(In $root List '장르 탭'),(In $root Tree '책장 폴더'),(In $root Edit '책장 검색'),(B '삼국지 시리즈 5권'))
+ Press $root '삼국지 시리즈 5권';Start-Sleep 1;Snap 'shelf-stack' $root @((B '상위 폴더'),(B '삼국지 1권'))
  Press $root '삼국지 1권';Combo $root '옮길 장르' '만화';Combo $root '옮길 서브 장르' '교양·역사만화'
  Snap 'shelf-move' $root @((B '삼국지 1권'),@((In $root ComboBox '옮길 장르'),(In $root ComboBox '옮길 서브 장르'),(In $root ComboBox '옮길 세부 장르')),(B '이 분류로 이동'))
  Open $root '이 분류로 이동';$c=Win '고른 책을 옮길까요?';Snap 'shelf-move-confirm' $c @((In $c Button '이동'));Press $c '취소'
@@ -99,7 +100,7 @@ function Do-Shelf{
  Chip '장르 탭' '전체';Start-Sleep 1
  Pick (In (In $root Tree '책장 폴더') TreeItem '소설');Pick (In (In $root Tree '책장 폴더') TreeItem '판타지');Start-Sleep -Milliseconds 700;Pick (In (In $root Tree '책장 폴더') TreeItem '정통 판타지');Start-Sleep 1
  Snap 'shelf-folder' $root @((In (In $root Tree '책장 폴더') TreeItem '정통 판타지'),(Id $root 'ShelfPlace'),(B '상위 폴더'))
- Chip '장르 탭' '소설';Type-In $root '책장 검색' '삼국지';Start-Sleep 1;Press $root '삼국지 2권';Start-Sleep 1
+ Chip '장르 탭' '소설';Type-In $root '책장 검색' '삼국지 2';Start-Sleep 1;Press $root '삼국지 2권';Start-Sleep 1
  Snap 'shelf-search' $root @((In (In $root List '장르 탭') ListItem '소설'),(In $root Edit '책장 검색'),(In $root Tree '책장 폴더'),(B '책장 책 열기'))
 }
 function Do-Watch{

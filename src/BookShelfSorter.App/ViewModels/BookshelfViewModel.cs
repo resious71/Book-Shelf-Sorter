@@ -22,7 +22,11 @@ public sealed partial class BookshelfViewModel : ObservableObject
     private readonly LinkedList<ShelfCell> _covers = [];
     private IReadOnlyList<ShelfBook>? _books;
     private Dictionary<string, ShelfCell> _cells = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>두 권 이상 있는 시리즈를 모은 칸(R94).</summary>
+    private Dictionary<SeriesKey, ShelfCell> _stacks = [];
     private List<ShelfCell> _shown = [];
+    /// <summary>선반마다 찾은 권수.</summary>
+    private Dictionary<(string Genre, string SubGenre), int> _counts = [];
     private HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _refresh, _filter, _coverLoad;
     private bool _isReplacing;
@@ -63,7 +67,8 @@ public sealed partial class BookshelfViewModel : ObservableObject
     [ObservableProperty] public partial ImageSource? Cover { get; set; }
 
     /// <summary>다른 책장이나 다른 책을 보게 되어 맨 위로 올라가야 할 때 알린다.</summary>
-    public event Action? PlaceChanged;
+    /// <remarks>넘기는 값은 보여줄 줄의 번호다. 시리즈를 보고 돌아올 때는 그 시리즈가 있던 줄이고, 그 밖에는 0이다.</remarks>
+    public event Action<int>? PlaceChanged;
 
     // ── 폴더 ──
 
@@ -124,6 +129,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         _loads++;
         _books = null;
         _cells.Clear();
+        _stacks.Clear();
         _covers.Clear();
         _expanded.Clear();
         _filter?.Cancel();
@@ -208,10 +214,15 @@ public sealed partial class BookshelfViewModel : ObservableObject
 
     private void Show(IReadOnlyList<ShelfBook> books)
     {
-        var chosen = _chosen.Select(x => x.Book.Main.File.FullPath).ToList();
-        var old = _cells;
+        var chosen = _chosen.Select(x => (x.IsSeries, Path: x.Book.Main.File.FullPath, Key: x.Book.SeriesKey)).ToList();
+        var (old, oldStacks) = (_cells, _stacks);
         // 바뀌지 않은 책은 읽어 둔 표지를 그대로 쓴다.
-        _cells = books.ToDictionary(x => x.Main.File.FullPath, x => old.GetValueOrDefault(x.Main.File.FullPath) is { } cell && IsSame(cell.Book, x) ? cell : new ShelfCell(x), StringComparer.OrdinalIgnoreCase);
+        _cells = books.ToDictionary(x => x.Main.File.FullPath, x => old.GetValueOrDefault(x.Main.File.FullPath) is { } cell && IsSame(cell.Book, x) ? cell : new ShelfCell([x]), StringComparer.OrdinalIgnoreCase);
+        _stacks = books.Where(x => x.Series.Length > 0).GroupBy(x => x.SeriesKey).Where(x => x.Count() > 1).ToDictionary(x => x.Key, x =>
+        {
+            List<ShelfBook> volumes = [.. x.Select(y => _cells[y.Main.File.FullPath].Book)];
+            return oldStacks.GetValueOrDefault(x.Key) is { } stack && stack.Volumes.SequenceEqual(volumes, ReferenceEqualityComparer.Instance) ? stack : new ShelfCell(volumes);
+        });
         _books = books;
         HasBooks = books.Count > 0;
         _isReplacing = true;
@@ -227,7 +238,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         SelectedTab = Tabs.FirstOrDefault(x => x.Genre == genre) ?? Tabs.FirstOrDefault();
         Search = SelectedTab?.Search ?? "";
         _isReplacing = false;
-        Choose([.. chosen.Select(x => _cells.GetValueOrDefault(x)).OfType<ShelfCell>()]);
+        Choose([.. chosen.Select(x => x.IsSeries ? _stacks.GetValueOrDefault(x.Key) : _cells.GetValueOrDefault(x.Path)).OfType<ShelfCell>()]);
         _ = FilterAsync(TimeSpan.Zero, moved: false);
 
         static bool IsSame(ShelfBook a, ShelfBook b) => a.Genre == b.Genre && a.SubGenre == b.SubGenre && a.Series == b.Series && a.Folder == b.Folder &&
@@ -248,6 +259,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
     {
         if (_isReplacing || SelectedTab is null) return;
         SelectedTab.Search = value;
+        SelectedTab.Series = null; // 찾기는 시리즈가 아니라 고른 폴더 안에서 한다.
         _ = FilterAsync(TimeSpan.FromMilliseconds(200));
     }
 
@@ -257,20 +269,36 @@ public sealed partial class BookshelfViewModel : ObservableObject
         node.IsExpanded = true;
         if (SelectedTab is null || node.Path == SelectedTab.Folder) return;
         SelectedTab.Folder = node.Path;
+        SelectedTab.Series = null;
         UpFolderCommand.NotifyCanExecuteChanged();
         _ = FilterAsync(TimeSpan.Zero);
     }
 
-    private bool CanGoUp => SelectedTab?.Folder.Length > 0;
+    /// <summary>시리즈의 모든 권을 펼쳐 본다(R94). [상위 폴더]로 돌아온다.</summary>
+    private void OpenSeries(ShelfCell stack)
+    {
+        if (SelectedTab is null) return;
+        SelectedTab.Series = stack.Book.SeriesKey;
+        _ = FilterAsync(TimeSpan.Zero);
+    }
+
+    private bool CanGoUp => SelectedTab is { } tab && (tab.Series is not null || tab.Folder.Length > 0);
 
     [RelayCommand(CanExecute = nameof(CanGoUp))]
     private void UpFolder()
     {
-        SelectedTab!.Folder = Path.GetDirectoryName(SelectedTab.Folder) ?? "";
+        if (SelectedTab!.Series is { } series)
+        {
+            SelectedTab.Series = null;
+            _ = FilterAsync(TimeSpan.Zero, from: _stacks.GetValueOrDefault(series));
+            return;
+        }
+        SelectedTab.Folder = Path.GetDirectoryName(SelectedTab.Folder) ?? "";
         _ = FilterAsync(TimeSpan.Zero);
     }
 
-    private async Task FilterAsync(TimeSpan delay, bool moved = true)
+    /// <param name="from">방금 닫은 시리즈. 그 줄이 보이게 돌아간다.</param>
+    private async Task FilterAsync(TimeSpan delay, bool moved = true, ShelfCell? from = null)
     {
         _filter?.Cancel();
         var mine = _filter = new CancellationTokenSource();
@@ -280,7 +308,9 @@ public sealed partial class BookshelfViewModel : ObservableObject
             if (!mine.IsCancellationRequested) (Rows, Tree, _shown) = ([], [], []);
             return;
         }
+        if (tab.Series is { } key && !_stacks.ContainsKey(key)) tab.Series = null; // 옮기거나 지워 없어진 시리즈
         var (search, folder) = (tab.Search, tab.Folder);
+        var opened = tab.Series is { } open ? _stacks[open] : null;
         var (found, node) = await Task.Run(() =>
         {
             var query = new TextSearch.Query(search);
@@ -289,13 +319,16 @@ public sealed partial class BookshelfViewModel : ObservableObject
             return ((List<ShelfBook>)[.. matched.Where(x => x.IsIn(folder))], ShelfTree.Build(matched.Select(x => (x.Folder, (object)x)), folder));
         });
         if (mine.IsCancellationRequested || _books != books) return;
+        if (opened is not null) found = [.. opened.Volumes];
         foreach (var x in Tree.SelectMany(x => x.All))
             if (x.IsExpanded) _expanded.Add(x.Path); else _expanded.Remove(x.Path);
         for (var up = folder; up.Length > 0; up = Path.GetDirectoryName(up) ?? "") _expanded.Add(up);
         Tree = [new FolderNode(node, _expanded, folder, FolderName)];
         Place = folder.Length == 0 ? FolderName : $"{FolderName} › {folder.Replace(@"\", " › ")}";
+        if (opened is not null) Place += $" › {opened.Title}";
         CountText = $"{found.Count:N0}권";
-        _shown = [.. found.Select(x => _cells[x.Main.File.FullPath])];
+        _counts = found.GroupBy(x => (x.Genre, x.SubGenre)).ToDictionary(x => x.Key, x => x.Count());
+        _shown = opened is not null ? [.. found.Select(CellOf)] : [.. Bookshelf.Stack(found, folder).Select(x => x.Count > 1 ? _stacks[x[0].SeriesKey] : CellOf(x[0]))];
         if (_chosen.Count > 0)
         {
             var visible = _shown.ToHashSet();
@@ -303,14 +336,16 @@ public sealed partial class BookshelfViewModel : ObservableObject
         }
         UpFolderCommand.NotifyCanExecuteChanged();
         Arrange();
-        if (moved) PlaceChanged?.Invoke();
+        if (moved) PlaceChanged?.Invoke(from is null ? 0 : Math.Max(0, Rows.ToList().FindIndex(x => x.Cells.Contains(from))));
+
+        ShelfCell CellOf(ShelfBook book) => _cells[book.Main.File.FullPath];
     }
 
     partial void OnColumnsChanged(int value) => Arrange();
 
     /// <summary>서브 장르마다 이름표를 붙이고, 선반 하나에 들어갈 만큼 나눠 꽂는다.</summary>
     private void Arrange() => Rows = [.. _shown.GroupBy(x => (x.Book.Genre, x.Book.SubGenre)).SelectMany(x => x.Chunk(Columns).Select(y => new ShelfRow("", 0, y))
-        .Prepend(new ShelfRow(x.Key.SubGenre.Length == 0 ? x.Key.Genre : $"{x.Key.Genre} › {x.Key.SubGenre}", x.Count(), [])))];
+        .Prepend(new ShelfRow(x.Key.SubGenre.Length == 0 ? x.Key.Genre : $"{x.Key.Genre} › {x.Key.SubGenre}", _counts.GetValueOrDefault(x.Key), [])))];
 
     // ── 표지와 책 정보 ──
 
@@ -340,7 +375,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         foreach (var cell in row.Cells) cell.Hide();
     }
 
-    /// <summary>책을 고른다. Ctrl을 누르고 있으면 고른 책에 더하거나 빼고, Shift를 누르고 있으면 마지막에 고른 책부터 이어서 고른다.</summary>
+    /// <summary>책을 고른다. 모아 둔 시리즈는 그냥 누르면 펼치고, Ctrl이나 Shift를 누르고 있으면 모든 권을 고른다. Ctrl을 누르고 있으면 고른 책에 더하거나 빼고, Shift를 누르고 있으면 마지막에 고른 책부터 이어서 고른다.</summary>
     [RelayCommand]
     private void Select(ShelfCell cell)
     {
@@ -352,10 +387,13 @@ public sealed partial class BookshelfViewModel : ObservableObject
             Choose([.. _chosen.Except(range), .. range.Where(x => x != cell), cell]);
         }
         else if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) Choose(_chosen.Contains(cell) ? [.. _chosen.Where(x => x != cell)] : [.. _chosen, cell]);
+        else if (cell.IsSeries) OpenSeries(cell);
         else Choose([cell]);
     }
 
     private IReadOnlyList<ShelfCell> _chosen = [];
+    /// <summary>고른 책. 모아 둔 시리즈를 골랐으면 모든 권이다.</summary>
+    private List<ShelfBook> ChosenBooks => [.. _chosen.SelectMany(x => x.Volumes)];
 
     private void Choose(IReadOnlyList<ShelfCell> cells)
     {
@@ -386,7 +424,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         var load = _coverLoad = new CancellationTokenSource();
         try
         {
-            var image = await ShelfCell.ReadAsync(newValue.Book, CoverImage.Large, load.Token);
+            var image = await newValue.ReadAsync(CoverImage.Large, load.Token);
             if (!load.IsCancellationRequested) Cover = image;
         }
         catch (OperationCanceledException) { }
@@ -404,13 +442,13 @@ public sealed partial class BookshelfViewModel : ObservableObject
     {
         List<(string Genre, string SubGenre)> places = [.. _chosen.Select(x => (x.Book.Genre, x.Book.SubGenre)).Distinct()];
         Picker.Set(main.Settings.Genres, places is [var one] ? one.Genre : null, places.Count == 1 ? places[0].SubGenre : "");
-        var moving = Moving().Count;
-        MoveScope = moving > _chosen.Count ? $"고른 책 {_chosen.Count:N0}권과 같은 시리즈까지 모두 {moving:N0}권을 옮깁니다."
-            : _chosen.Count > 1 ? $"고른 책 {_chosen.Count:N0}권을 옮깁니다." : "";
+        var (moving, chosen) = (Moving().Count, ChosenBooks.Count);
+        MoveScope = moving > chosen ? $"고른 책 {chosen:N0}권과 같은 시리즈까지 모두 {moving:N0}권을 옮깁니다."
+            : chosen > 1 ? $"고른 책 {chosen:N0}권을 옮깁니다." : "";
         MoveCommand.NotifyCanExecuteChanged();
     }
 
-    private IReadOnlyList<ShelfBook> Moving() => _books is null || _chosen.Count == 0 ? [] : ShelfMove.WithSeries([.. _chosen.Select(x => x.Book)], _books);
+    private IReadOnlyList<ShelfBook> Moving() => _books is null || _chosen.Count == 0 ? [] : ShelfMove.WithSeries(ChosenBooks, _books);
 
     public void OnExecutionChanged()
     {
@@ -495,21 +533,21 @@ public sealed partial class BookshelfViewModel : ObservableObject
 
     // ── 시리즈로 묶기 (R90) ──
 
-    private bool CanMakeSeries => _chosen.Count > 1 && main.Execution?.CanMoveShelved == true;
+    private bool CanMakeSeries => HasMany && main.Execution?.CanMoveShelved == true;
 
     /// <summary>고른 책을 시리즈 폴더 하나로 옮긴다. 이미 시리즈에 있는 책은 그 시리즈의 모든 권을 함께 묶는다.</summary>
     [RelayCommand(CanExecute = nameof(CanMakeSeries))]
     private async Task MakeSeriesAsync()
     {
-        var books = Moving();
-        var name = SeriesName.Suggest(_chosen.Select(x => x.Book.Series), [.. _chosen.Select(x => new BookItem(x.Book.Main.File))]);
+        var (books, chosen) = (Moving(), ChosenBooks);
+        var name = SeriesName.Suggest(chosen.Select(x => x.Series), [.. chosen.Select(x => new BookItem(x.Main.File))]);
         // 이미 있는 시리즈에 더하는 것이면 그 시리즈가 있는 곳, 아니면 고른 책이 가장 많은 곳에 둔다.
         var place = books.Where(x => main.Settings.Genres.Any(y => y.Name == x.Genre)).GroupBy(x => (x.Genre, x.SubGenre))
             .OrderByDescending(x => x.Any(y => y.Series == name)).ThenByDescending(x => x.Count()).FirstOrDefault()?.Key;
         var picker = new GenrePicker();
         picker.Set(main.Settings.Genres, place?.Genre, place?.SubGenre ?? "");
-        var request = new SeriesRequest($"고른 책 {_chosen.Count:N0}권을 시리즈로 묶습니다", [.. books.Select(x => x.Title)],
-            (books.Count > _chosen.Count ? $"같은 시리즈의 다른 권까지 모두 {books.Count:N0}권을 묶습니다. " : "") + "다음 창에서 옮길 위치를 한 번 더 확인합니다.", picker) { Name = name };
+        var request = new SeriesRequest($"고른 책 {chosen.Count:N0}권을 시리즈로 묶습니다", [.. books.Select(x => x.Title)],
+            (books.Count > chosen.Count ? $"같은 시리즈의 다른 권까지 모두 {books.Count:N0}권을 묶습니다. " : "") + "다음 창에서 옮길 위치를 한 번 더 확인합니다.", picker) { Name = name };
         if (!main.AskSeries(request) || !CanMakeSeries) return;
         var (genre, sub) = (picker.Genre!.Name, picker.Path);
         var bound = ShelfMove.Bind(books, request.Name, genre, sub);
@@ -535,7 +573,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
             return;
         }
         var request = new AddToSeriesRequest([.. books.Select(x => x.Title)],
-            (books.Count > _chosen.Count ? $"같은 시리즈의 다른 권까지 모두 {books.Count:N0}권을 넣습니다. " : "") + "다음 창에서 옮길 위치를 한 번 더 확인합니다.", all);
+            (books.Count > ChosenBooks.Count ? $"같은 시리즈의 다른 권까지 모두 {books.Count:N0}권을 넣습니다. " : "") + "다음 창에서 옮길 위치를 한 번 더 확인합니다.", all);
         if (!main.AskAddToSeries(request) || request.Selected is not { } series || !CanAddToSeries) return;
         var bound = ShelfMove.AddTo(series, books);
         await RelocateAsync(bound, series.Genre, series.SubGenre, $"'{series.Name}' 시리즈에 넣을까요?", "추가", "이미 그 시리즈에 있습니다.",
@@ -602,9 +640,9 @@ public sealed partial class BookshelfViewModel : ObservableObject
     // ── 고른 책 삭제 (R85) ──
 
     /// <summary>책 정보의 제목. 여러 권을 골랐으면 몇 권인지 보여준다.</summary>
-    public string ChosenText => _chosen.Count > 1 ? $"{_chosen.Count:N0}권 고름" : "책 정보";
-    public bool HasMany => _chosen.Count > 1;
-    public string RemoveText => _chosen.Count > 1 ? $"고른 책 {_chosen.Count:N0}권 삭제" : "이 책 삭제";
+    public string ChosenText => HasMany ? $"{ChosenBooks.Count:N0}권 고름" : "책 정보";
+    public bool HasMany => ChosenBooks.Count > 1;
+    public string RemoveText => HasMany ? $"고른 책 {ChosenBooks.Count:N0}권 삭제" : "이 책 삭제";
 
     private bool CanRemove => _chosen.Count > 0 && main.Execution?.CanRemoveDuplicates == true;
 
@@ -612,7 +650,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
     private async Task RemoveAsync()
     {
         Notice = "";
-        List<ShelfBook> books = [.. _chosen.Select(x => x.Book)];
+        var books = ChosenBooks;
         List<ScannedBook> files = [.. books.SelectMany(x => x.Files).Select(x => x.File)];
         var names = books.Take(5).Select(x => $"· {x.Title} ({x.Formats})").ToList();
         if (books.Count > names.Count) names.Add($"외 {books.Count - names.Count:N0}권");
@@ -631,7 +669,13 @@ public sealed partial class BookshelfViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenFile(ShelfCell? cell) => Message = (cell ?? Selected) is { } book ? BookOpener.OpenFile(book.Book.Main.File.FullPath) : "";
+    private void OpenFile(ShelfCell? cell)
+    {
+        Message = "";
+        if ((cell ?? Selected) is not { } book) return;
+        if (book.IsSeries) OpenSeries(book);
+        else Message = BookOpener.OpenFile(book.Book.Main.File.FullPath);
+    }
 
     [RelayCommand]
     private void OpenFolder() => Message = Selected is { } book ? BookOpener.OpenFolder(book.Book.Main.File.FullPath) : "";

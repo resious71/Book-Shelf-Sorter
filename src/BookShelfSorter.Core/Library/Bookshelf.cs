@@ -4,6 +4,10 @@ using BookShelfSorter.Core.Storage;
 
 namespace BookShelfSorter.Core.Library;
 
+/// <summary>책장에서 같은 시리즈로 보는 기준. 한 칸에 모으는 책과 함께 옮기는 책이 같도록 여기서만 정한다.</summary>
+/// <param name="Name">대문자로 맞춘 시리즈 이름.</param>
+public readonly record struct SeriesKey(string Genre, string SubGenre, string Name, bool IsGuess);
+
 /// <summary>책장에 꽂힌 책 한 권. 같은 책의 여러 형식은 함께 꽂는다(R19).</summary>
 /// <param name="IsGuess">장르 폴더에 있지 않아, 파일 정보로 짐작한 장르인지 여부.</param>
 /// <param name="Folder">고른 폴더 기준 상대 경로. 바로 아래에 있으면 비어 있다.</param>
@@ -11,10 +15,20 @@ public sealed record ShelfBook(IReadOnlyList<StatBook> Files, string Genre, stri
 {
     private TextSearch? _search;
     public StatBook Main => Files[0];
-    public string Title => Main.Title;
+    /// <summary>제목. 파일명에서 읽은 제목처럼 권이 빠져 있으면 붙여, 시리즈의 권을 구분할 수 있게 한다.</summary>
+    public string Title { get; } = Series.Length > 0 && Files[0] is { Volume.Length: > 0 } main && !NamesVolume(main.Title, main.Volume, Series) ? $"{main.Title} {main.Volume}" : Files[0].Title;
+    public SeriesKey SeriesKey => new(Genre, SubGenre, Series.ToUpperInvariant(), IsGuess);
     public string Formats => string.Join(" · ", Files.Select(x => x.Format).Distinct());
     public long Size => Files.Sum(x => x.Size);
     public TextSearch Search => _search ??= new TextSearch([.. Files.Select(x => x.FileName), Title, Main.Authors, Series, Genre, SubGenre, Formats]);
+
+    private static bool NamesVolume(string title, string volume, string series)
+    {
+        if (title.Equals(series, StringComparison.OrdinalIgnoreCase)) return false;
+        var numbers = new string([.. volume.Select(x => char.IsDigit(x) || x == '.' ? x : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return numbers.Length > 0 ? numbers.All(title.Contains) : title.Contains(volume, StringComparison.Ordinal);
+    }
+
     public bool IsIn(string folder) => folder.Length == 0 || Folder.Equals(folder, StringComparison.OrdinalIgnoreCase) ||
         Folder.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 }
@@ -32,6 +46,22 @@ public static class Bookshelf
         return await Task.Run(() => (IReadOnlyList<ShelfBook>)[.. files.GroupBy(x => x.Key).Select(x => Make([.. x], library.Root, guesses))
             .OrderBy(x => OrderOf(x.Genre, order)).ThenBy(x => x.SubGenre == GenreCatalog.Other).ThenBy(x => x.SubGenre, StringComparer.CurrentCulture)
             .ThenBy(x => x.Series.Length > 0 ? x.Series : x.Title, StringComparer.CurrentCulture).ThenBy(x => x.Main.VolumeOrder).ThenBy(x => x.Title, StringComparer.CurrentCulture)], ct).ConfigureAwait(false);
+    }
+
+    /// <summary>같은 시리즈의 책을 한 칸으로 모은다(R94). 한 권만 있으면 책 그대로 두고, 시리즈의 폴더를 보고 있으면 모으지 않는다.</summary>
+    /// <param name="folder">보고 있는 폴더. 맨 위면 비어 있다.</param>
+    public static IReadOnlyList<IReadOnlyList<ShelfBook>> Stack(IReadOnlyList<ShelfBook> books, string folder)
+    {
+        var name = Path.GetFileName(folder);
+        var tiles = new List<List<ShelfBook>>();
+        var stacks = new Dictionary<SeriesKey, List<ShelfBook>>();
+        foreach (var book in books)
+        {
+            if (book.Series.Length == 0 || book.Series.Equals(name, StringComparison.OrdinalIgnoreCase)) tiles.Add([book]);
+            else if (stacks.TryGetValue(book.SeriesKey, out var stack)) stack.Add(book);
+            else tiles.Add(stacks[book.SeriesKey] = [book]);
+        }
+        return tiles;
     }
 
     /// <summary>책이 있는 장르를 장르 목록의 순서로 늘어놓는다. 미분류와 중복은 맨 뒤에 둔다.</summary>

@@ -18,6 +18,8 @@ public sealed partial class ShelfTab(string? genre) : ObservableObject
     [ObservableProperty] public partial bool IsDropTarget { get; set; }
     public string Search { get; set; } = "";
     public string Folder { get; set; } = "";
+    /// <summary>펼쳐 보고 있는 시리즈(R94). 없으면 null.</summary>
+    public SeriesKey? Series { get; set; }
 }
 
 /// <summary>책장의 한 칸. 제목이 있으면 선반 이름, 아니면 책이 꽂힌 선반이다.</summary>
@@ -26,23 +28,33 @@ public sealed record ShelfRow(string Header, int Count, IReadOnlyList<ShelfCell>
     public override string ToString() => Header;
 }
 
-/// <summary>책장에 꽂힌 책 한 권. 표지는 화면에 보일 때만 읽는다.</summary>
-public sealed partial class ShelfCell(ShelfBook book) : ObservableObject
+/// <summary>책장에 꽂힌 책 한 권, 또는 한 칸에 모은 시리즈(R94). 표지는 화면에 보일 때만 읽는다.</summary>
+/// <param name="volumes">이 칸에 든 책. 시리즈이면 모든 권이다.</param>
+public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : ObservableObject
 {
+    private const int MaxCoverVolumes = 3;
     private static readonly SemaphoreSlim Loading = new(3);
     private CancellationTokenSource? _load;
     private bool _isChecked;
 
-    public ShelfBook Book { get; } = book;
-    public string Title => Book.Title;
+    public IReadOnlyList<ShelfBook> Volumes { get; } = volumes;
+    public bool IsSeries => Volumes.Count > 1;
+    /// <summary>책. 시리즈이면 첫 권이다.</summary>
+    public ShelfBook Book => Volumes[0];
+    public string Title => IsSeries ? Book.Series : Book.Title;
+    public string CountText => IsSeries ? $"{Volumes.Count:N0}권" : "";
+    /// <summary>화면 읽기 프로그램이 읽는 이름.</summary>
+    public string Label => IsSeries ? $"{Title} 시리즈 {CountText}" : Title;
+    public string Hint => IsSeries ? "누르면 모든 권을 봅니다" : Book.Formats;
+    public long Size => Volumes.Sum(x => x.Size);
     public string Authors => Book.Main.Authors;
     /// <summary>표지에 붙이는 형식 표시. 같은 책을 여러 형식으로 갖고 있으면 모두 적는다(R84).</summary>
-    public IReadOnlyList<string> Formats { get; } = [.. book.Files.Select(x => x.Format).Distinct()];
+    public IReadOnlyList<string> Formats { get; } = [.. volumes.SelectMany(x => x.Files).Select(x => x.Format).Distinct()];
     /// <summary>시리즈에 속한 책의 표지에 붙이는 말(R91). 단권이면 비어 있다.</summary>
     public string SeriesBadge => Book.Series.Length > 0 ? "Series" : "";
     public IReadOnlyList<string> Badges => Book.Series.Length > 0 ? [.. Formats, SeriesBadge] : Formats;
-    public override string ToString() => Title;
-    public string Tip => string.Join(Environment.NewLine, new[] { Title, Authors, Book.Series, Book.Formats }.Where(x => x.Length > 0));
+    public override string ToString() => Label;
+    public string Tip => string.Join(Environment.NewLine, (IsSeries ? [Label, Authors, "누르면 모든 권을 봅니다. Ctrl을 누르고 누르면 시리즈 전체를 고릅니다."] : new[] { Title, Authors, Book.Series, Book.Formats }).Where(x => x.Length > 0));
     /// <summary>표지가 없는 책을 구분하는 색. 같은 책은 늘 같은 색이다.</summary>
     public string Tone => (Title.Sum(x => x) % 3) switch { 0 => "Source", 1 => "Target", _ => "Series" };
     [ObservableProperty] public partial ImageSource? Cover { get; set; }
@@ -60,7 +72,7 @@ public sealed partial class ShelfCell(ShelfBook book) : ObservableObject
             await Loading.WaitAsync(load.Token);
             try
             {
-                Cover = await ReadAsync(Book, CoverImage.Small, load.Token);
+                Cover = await ReadAsync(CoverImage.Small, load.Token);
                 _isChecked = true;
             }
             finally { Loading.Release(); }
@@ -82,10 +94,10 @@ public sealed partial class ShelfCell(ShelfBook book) : ObservableObject
         _isChecked = false;
     }
 
-    /// <summary>표지가 있는 첫 파일의 표지. 클라우드에만 있는 파일은 내려받지 않도록 열지 않는다.</summary>
-    public static async Task<ImageSource?> ReadAsync(ShelfBook book, int width, CancellationToken ct)
+    /// <summary>표지가 있는 첫 파일의 표지. 시리즈이면 앞 권부터 몇 권만 본다. 클라우드에만 있는 파일은 내려받지 않도록 열지 않는다.</summary>
+    public async Task<ImageSource?> ReadAsync(int width, CancellationToken ct)
     {
-        foreach (var file in book.Files.Select(x => x.File))
+        foreach (var file in Volumes.Take(MaxCoverVolumes).SelectMany(x => x.Files).Select(x => x.File))
         {
             try
             {

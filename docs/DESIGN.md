@@ -361,6 +361,7 @@ winget install Microsoft.DotNet.SDK.10
 | R91 | - | 책장(`FormatBadge`) | 완료 후 추가 |
 | R92 | Library(`ShelfMove.PlaceAt`) | 책장 | 완료 후 추가 |
 | R93 | Library(`ShelfMove.SeriesFor`, `AddTo`) | 책장, `AddToSeriesWindow` | 완료 후 추가 |
+| R94 | Library(`Bookshelf.Stack`, `SeriesKey`) | 책장 | 완료 후 추가 |
 
 ## 12. 남은 위험
 
