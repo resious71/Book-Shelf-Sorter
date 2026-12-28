@@ -186,6 +186,44 @@ public sealed class BookshelfTests : IDisposable
         Assert.Equal(before, Files());
     }
 
+    [Fact]
+    public async Task Book_joins_an_existing_series_and_stays_after_reclassifying()
+    {
+        Book("books/소설/판타지/용의 숲/용의 숲 1.epub", "용의 숲 1"); // 옛 2단계 폴더
+        Book("books/소설/판타지/용의 숲/용의 숲 2.epub", "용의 숲 2");
+        Book("books/만화/기타/별 이야기/별 이야기 1.epub", "별 이야기 1");
+        Book("books/만화/기타/별 이야기/별 이야기 2.epub", "별 이야기 2");
+        Book("books/미분류/숲의 비밀.epub", "숲의 비밀", author: "이두리");
+        var (before, all) = (Files(), await Read());
+        var moving = ShelfMove.WithSeries([all.Single(x => x.Title == "숲의 비밀")], all);
+        var genres = new AppSettings().Genres;
+
+        var series = ShelfMove.SeriesFor(moving, all, genres);
+        Assert.Equal([("별 이야기", "만화 › 기타", 2), ("용의 숲", "소설 › 판타지", 2)], series.Select(x => (x.Name, x.Place, x.Books.Count)));
+        // 자기 시리즈는 고를 수 없다.
+        Assert.Equal(["별 이야기"], ShelfMove.SeriesFor([.. all.Where(x => x.Series == "용의 숲")], all, genres).Select(x => x.Name));
+
+        var bound = ShelfMove.AddTo(series[1], moving);
+        var group = Assert.Single(ShelfMove.Groups(bound));
+        var corrections = new CorrectionStore(_temp.At("data"));
+        corrections.Save([group], "소설", "판타지");
+        corrections.SaveSeries(group.Books, group.SeriesName, isRename: false);
+        var job = Runner().Run(Runner().Create(Move(bound, "소설", "판타지"), false, true), new RunControl(), null);
+        Assert.Equal(3, job.Done); // 원래 권도 같은 폴더로 모인다.
+        Assert.Equal(["소설/판타지/기타/용의 숲/숲의 비밀.epub", "소설/판타지/기타/용의 숲/용의 숲 1.epub", "소설/판타지/기타/용의 숲/용의 숲 2.epub"], Files().Where(x => x.StartsWith("소설")));
+
+        var shelf = (await Read()).Where(x => x.Series == "용의 숲").SelectMany(x => x.Files).Select(x => new BookItem(x.File, new ShelfLocation("소설", "판타지", "용의 숲"), @"소설\판타지\기타\용의 숲")).ToList();
+        Assert.Equal(3, Assert.Single(SeriesGrouper.Group(shelf, corrections.FindSeriesEdits(shelf, Ct)).Groups).Books.Count);
+
+        // 제자리에 있는 시리즈에 넣을 때는 새 책만 옮긴다.
+        all = await Read();
+        var one = all.Where(x => x.Title == "별 이야기 1").ToList();
+        Assert.Single(Move(ShelfMove.AddTo(ShelfMove.SeriesFor([], all, genres).Single(x => x.Name == "용의 숲"), one), "소설", "판타지").Movable);
+
+        Assert.Equal(3, Runner().Undo(job.Id, new RunControl(), null).Undone);
+        Assert.Equal(before, Files());
+    }
+
     [Theory]
     [InlineData("해리 포터와", "해리 포터와 마법사의 돌", "해리 포터와 비밀의 방")]
     [InlineData("용의 숲", "용의 숲 1", "용의 숲 2")]

@@ -28,6 +28,7 @@ public partial class MainWindow : FluentWindow
                 return ConfirmBox.ShowAsync(this, title, text, action, cancel);
             };
             Model.AskSeries = x => new SeriesWindow(x) { Owner = this }.ShowDialog() == true;
+            Model.AskAddToSeries = x => new AddToSeriesWindow(x) { Owner = this }.ShowDialog() == true;
             Model.IsInFront = () => IsVisible && Application.Current.Windows.OfType<Window>().Any(x => x.IsActive);
             Model.Notified += x => Tray().Show(x);
             Model.PropertyChanged += (_, e) =>

@@ -67,6 +67,8 @@ public sealed partial class MainViewModel : ObservableObject
     public Func<string, string, string, string, Task<bool>> Confirm { get; set; } = (_, _, _, _) => Task.FromResult(false);
     /// <summary>시리즈 이름을 묻는다. 취소하면 false.</summary>
     public Func<SeriesRequest, bool> AskSeries { get; set; } = _ => false;
+    /// <summary>고른 책을 넣을 시리즈를 묻는다(R93).</summary>
+    public Func<AddToSeriesRequest, bool> AskAddToSeries { get; set; } = _ => false;
     public ContentComparer Comparer { get; } = new();
     public MovePlanner Planner { get; }
     public SimulationStore Simulations { get; }

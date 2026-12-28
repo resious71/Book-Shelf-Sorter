@@ -370,6 +370,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         OnPropertyChanged(nameof(HasMany));
         RemoveCommand.NotifyCanExecuteChanged();
         MakeSeriesCommand.NotifyCanExecuteChanged();
+        AddToSeriesCommand.NotifyCanExecuteChanged();
         LoadPicker();
     }
 
@@ -416,6 +417,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         MoveCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
         MakeSeriesCommand.NotifyCanExecuteChanged();
+        AddToSeriesCommand.NotifyCanExecuteChanged();
         UndoMoveCommand.NotifyCanExecuteChanged();
     }
 
@@ -514,6 +516,32 @@ public sealed partial class BookshelfViewModel : ObservableObject
         await RelocateAsync(bound, genre, sub, "시리즈로 묶을까요?", "묶기", "이미 그 시리즈로 묶여 있습니다.", () => main.RememberSeries(ShelfMove.Groups(bound), genre, sub));
     }
 
+    // ── 있는 시리즈에 추가 (R93) ──
+
+    private bool CanAddToSeries => _chosen.Count > 0 && main.Execution?.CanMoveShelved == true;
+
+    /// <summary>고른 책을 이미 있는 시리즈의 폴더로 옮긴다. 다른 시리즈의 책이면 그 시리즈의 모든 권을 함께 넣는다.</summary>
+    [RelayCommand(CanExecute = nameof(CanAddToSeries))]
+    private async Task AddToSeriesAsync()
+    {
+        Notice = "";
+        var books = Moving();
+        if (books.Count == 0) return;
+        var all = ShelfMove.SeriesFor(books, _books!, main.Settings.Genres);
+        if (all.Count == 0)
+        {
+            CanUndoMove = false;
+            Notice = "책장에 넣을 수 있는 다른 시리즈가 없습니다. 두 권 이상을 골라 [시리즈로 묶기]로 새 시리즈를 만들 수 있습니다.";
+            return;
+        }
+        var request = new AddToSeriesRequest([.. books.Select(x => x.Title)],
+            (books.Count > _chosen.Count ? $"같은 시리즈의 다른 권까지 모두 {books.Count:N0}권을 넣습니다. " : "") + "다음 창에서 옮길 위치를 한 번 더 확인합니다.", all);
+        if (!main.AskAddToSeries(request) || request.Selected is not { } series || !CanAddToSeries) return;
+        var bound = ShelfMove.AddTo(series, books);
+        await RelocateAsync(bound, series.Genre, series.SubGenre, $"'{series.Name}' 시리즈에 넣을까요?", "추가", "이미 그 시리즈에 있습니다.",
+            () => main.RememberSeries(ShelfMove.Groups(bound), series.Genre, series.SubGenre));
+    }
+
     /// <summary>옮길 위치를 보여주고 확인을 받은 뒤 옮긴다.</summary>
     private async Task RelocateAsync(IReadOnlyList<ShelfBook> books, string genre, string? sub, string question, string action, string nothing, Action remember)
     {
@@ -548,6 +576,9 @@ public sealed partial class BookshelfViewModel : ObservableObject
 
     private static string Describe(IReadOnlyList<ShelfBook> books, MovePlan plan, List<PlannedMove> moves, string root)
     {
+        // 이미 제자리에 있는 책은 빼고 보여준다.
+        var moving = moves.Select(x => x.File.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        books = [.. books.Where(x => x.Files.Any(y => moving.Contains(y.File.FullPath)))];
         var lines = new List<string> { $"책 {books.Count:N0}권(파일 {moves.Count:N0}개)을 옮깁니다.", "" };
         lines.AddRange(books.Take(5).Select(x => $"· {x.Title}"));
         if (books.Count > 5) lines.Add($"외 {books.Count - 5:N0}권");

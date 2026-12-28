@@ -90,7 +90,10 @@ function Do-Shelf{
  Snap 'shelf-move' $root @((B '삼국지 1권'),@((In $root ComboBox '옮길 장르'),(In $root ComboBox '옮길 서브 장르'),(In $root ComboBox '옮길 세부 장르')),(B '이 분류로 이동'))
  Open $root '이 분류로 이동';$c=Win '고른 책을 옮길까요?';Snap 'shelf-move-confirm' $c @((In $c Button '이동'));Press $c '취소'
  Press $root '삼국지 2권';Snap 'shelf-delete' $root @((B '삼국지 2권'),(B '책장 책 삭제'))
- Chip '장르 탭' '미분류';Start-Sleep 1;Press $root '백범일지';CtrlPress $root '알 수 없는 책'
+ Chip '장르 탭' '미분류';Start-Sleep 1;Press $root '백범일지'
+ Snap 'shelf-add-series' $root @((B '백범일지'),(B '책장 시리즈에 추가'))
+ Open $root '책장 시리즈에 추가';$c=Win '시리즈에 추가 - Book Shelf Sorter';Pick (Item (In $c List '시리즈 목록') '삼국지, 소설 › 고전 › 동양고전');Snap 'shelf-add-series-pick' $c @((In $c Edit '시리즈 검색'),(In $c List '시리즈 목록'),(In $c Button '이 시리즈에 추가'));Press $c '취소'
+ CtrlPress $root '알 수 없는 책'
  Snap 'shelf-series' $root @((B '백범일지'),(B '책장 시리즈로 묶기'))
  Open $root '책장 시리즈로 묶기';$c=Win '시리즈로 묶기 - Book Shelf Sorter';Type-In $c '묶을 시리즈 이름' '나의 기록';Combo $c '시리즈 장르' '역사';Snap 'shelf-series-name' $c @((In $c Edit '묶을 시리즈 이름'),@((In $c ComboBox '시리즈 장르'),(In $c ComboBox '시리즈 서브 장르'),(In $c ComboBox '시리즈 세부 장르')),(In $c Button '이 이름으로 묶기'));Press $c '취소'
  Chip '장르 탭' '전체';Start-Sleep 1

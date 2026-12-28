@@ -246,9 +246,14 @@
                     </UniformGrid>
                     <ui:Button DockPanel.Dock="Bottom" Content="{Binding RemoveText}" Icon="{ui:SymbolIcon Delete24}" HorizontalAlignment="Stretch" Margin="0,8,0,0" Command="{Binding RemoveCommand}"
                                ToolTip="고른 책의 파일을 한 번 더 물은 뒤 휴지통으로 보냅니다. 시리즈도 고른 권만 지웁니다. Delete 키를 눌러도 됩니다." AutomationProperties.Name="책장 책 삭제" />
-                    <ui:Button DockPanel.Dock="Bottom" Content="시리즈로 묶기" Icon="{ui:SymbolIcon BookOpen24}" HorizontalAlignment="Stretch" Margin="0,8,0,0" Command="{Binding MakeSeriesCommand}"
-                               Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}" Visibility="{Binding HasMany, Converter={StaticResource VisibleIfTrue}}"
-                               ToolTip="고른 책을 시리즈 폴더 하나로 옮깁니다. 이름과 위치를 확인한 뒤 옮깁니다." AutomationProperties.Name="책장 시리즈로 묶기" />
+                    <UniformGrid DockPanel.Dock="Bottom" Rows="1" Margin="0,8,-6,0">
+                        <ui:Button Content="시리즈로 묶기" HorizontalAlignment="Stretch" Margin="0,0,6,0" Padding="4,5,4,6" Command="{Binding MakeSeriesCommand}"
+                                   Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}" Visibility="{Binding HasMany, Converter={StaticResource VisibleIfTrue}}"
+                                   ToolTip="고른 책을 새 시리즈 폴더 하나로 옮깁니다. 이름과 위치를 확인한 뒤 옮깁니다." AutomationProperties.Name="책장 시리즈로 묶기" />
+                        <ui:Button Content="시리즈에 추가" HorizontalAlignment="Stretch" Margin="0,0,6,0" Padding="4,5,4,6" Command="{Binding AddToSeriesCommand}"
+                                   Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}"
+                                   ToolTip="고른 책을 이미 있는 시리즈에 넣습니다. 시리즈를 고르고 위치를 확인한 뒤 옮깁니다." AutomationProperties.Name="책장 시리즈에 추가" />
+                    </UniformGrid>
                     <!-- 다른 분류로 이동 (R83) -->
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                         <TextBlock Text="다른 분류로 이동" FontWeight="SemiBold" FontSize="12.5" Margin="2,0,0,5" Foreground="{DynamicResource TargetInk}" />

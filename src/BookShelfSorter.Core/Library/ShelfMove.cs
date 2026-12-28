@@ -21,6 +21,15 @@ public sealed record ShelfPlace(string Genre, string? SubGenre, bool IsExact = f
     }
 }
 
+/// <summary>책장에 있는 시리즈 하나(R93).</summary>
+/// <param name="SubGenre">'서브 장르\세부 장르'. '기타'이면 null.</param>
+public sealed record ShelfSeries(string Name, string Genre, string? SubGenre, IReadOnlyList<ShelfBook> Books)
+{
+    public string Place => $"{Genre} › {GenreCatalog.Show(SubGenre)}";
+    /// <summary>화면 읽기 프로그램이 읽는 이름.</summary>
+    public override string ToString() => $"{Name}, {Place}";
+}
+
 /// <summary>책장에서 고른 책을 다른 분류로 옮길 계획을 만든다(R83). 파일은 건드리지 않는다.</summary>
 public static class ShelfMove
 {
@@ -70,6 +79,20 @@ public static class ShelfMove
     /// <summary>고른 책을 시리즈 하나로 묶은 모습(R90). <see cref="Plan"/>과 <see cref="Groups"/>에 그대로 넘긴다.</summary>
     public static IReadOnlyList<ShelfBook> Bind(IReadOnlyList<ShelfBook> books, string name, string genre, string? subGenre) =>
         [.. books.Select(x => x with { Series = ShelfPath.CleanFolderName(name), Genre = genre, SubGenre = GenreCatalog.Show(subGenre), IsGuess = false })];
+
+    /// <summary>책을 넣을 수 있는 시리즈(R93). 장르 목록에 없는 곳의 시리즈와, 옮길 책이 이미 들어 있는 시리즈는 뺀다.</summary>
+    public static IReadOnlyList<ShelfSeries> SeriesFor(IReadOnlyList<ShelfBook> moving, IReadOnlyList<ShelfBook> all, IReadOnlyList<GenreDefinition> genres)
+    {
+        var own = moving.Where(x => x.Series.Length > 0).Select(KeyOf).ToHashSet();
+        return [.. all.Where(x => x.Series.Length > 0 && genres.Any(y => y.Name == x.Genre)).GroupBy(KeyOf).Where(x => !own.Contains(x.Key)).Select(x =>
+        {
+            var first = x.First();
+            return new ShelfSeries(first.Series, first.Genre, first.SubGenre is "" or GenreCatalog.Other ? null : first.SubGenre.Replace(" › ", GenreCatalog.Separator.ToString()), [.. x]);
+        }).OrderBy(x => x.Name, StringComparer.CurrentCulture).ThenBy(x => x.Place, StringComparer.CurrentCulture)];
+    }
+
+    /// <summary>시리즈에 책을 더한 모습(R93). 시리즈의 원래 권도 함께 넘겨, 옛 2단계 폴더에 있던 권과 나뉘지 않게 한다.</summary>
+    public static IReadOnlyList<ShelfBook> AddTo(ShelfSeries series, IReadOnlyList<ShelfBook> books) => Bind([.. books, .. series.Books], series.Name, series.Genre, series.SubGenre);
 
     /// <summary>고른 장르를 기억할 책. 시리즈는 새 권에도 적용되게 묶어서 돌려준다.</summary>
     public static IReadOnlyList<(IReadOnlyList<BookItem> Books, string? SeriesName)> Groups(IReadOnlyList<ShelfBook> books) =>
