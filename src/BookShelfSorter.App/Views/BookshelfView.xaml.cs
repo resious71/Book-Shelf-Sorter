@@ -7,7 +7,7 @@ using BookShelfSorter.App.ViewModels;
 
 namespace BookShelfSorter.App.Views;
 
-/// <summary>책장 탭. 파일을 건드리는 단추는 고른 책의 분류 이동(R83)과 삭제(R85) 둘뿐이다.</summary>
+/// <summary>책장 탭. 파일을 건드리는 것은 고른 책의 분류 이동(R83, 끌어다 놓기는 R92), 시리즈로 묶기(R90), 삭제(R85)뿐이고 모두 한 번 더 묻는다.</summary>
 public partial class BookshelfView : UserControl
 {
     private const double CellWidth = 132, Side = 44;
@@ -26,14 +26,14 @@ public partial class BookshelfView : UserControl
 
     private void OnPlaceChanged()
     {
-        if (Find(Shelves) is { } scroll) scroll.ScrollToTop();
+        if (FindScroll(Shelves) is { } scroll) scroll.ScrollToTop();
+    }
 
-        static ScrollViewer? Find(DependencyObject parent)
-        {
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-                if (VisualTreeHelper.GetChild(parent, i) is var child && (child as ScrollViewer ?? Find(child)) is { } found) return found;
-            return null;
-        }
+    private static ScrollViewer? FindScroll(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            if (VisualTreeHelper.GetChild(parent, i) is var child && (child as ScrollViewer ?? FindScroll(child)) is { } found) return found;
+        return null;
     }
 
     private void OnShelfResized(object sender, SizeChangedEventArgs e)
@@ -66,17 +66,95 @@ public partial class BookshelfView : UserControl
         if (FolderBar.Browse("책장에서 볼 폴더 선택", Model.Folder) is { } folder) Model.Open(folder);
     }
 
+    // ── 책을 끌어 다른 분류로 이동 (R92) ──
+
+    private const string BookFormat = "BookShelfSorter.ShelfBooks";
+    private static readonly TimeSpan ExpandDelay = TimeSpan.FromMilliseconds(600);
+    private Point? _pressed;
+    private object? _dropped, _hovered;
+    private long _hoverStart;
+
+    private void OnBookPressed(object sender, MouseButtonEventArgs e) => _pressed = e.ClickCount == 1 ? e.GetPosition(this) : null;
+
+    private void OnBookMoved(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _pressed is not { } from || sender is not Button { DataContext: ShelfCell cell } button) return;
+        var moved = e.GetPosition(this) - from;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _pressed = null;
+        _dropped = _hovered = null;
+        var model = Model;
+        button.ReleaseMouseCapture(); // 놓은 뒤 누른 것으로 처리되지 않게 한다.
+        model.BeginDrag(cell);
+        MoveTip(e.GetPosition(this));
+        object? target = null;
+        try
+        {
+            // 다른 프로그램에는 아무것도 넘기지 않도록 이 앱만 아는 형식으로 끈다.
+            if (DragDrop.DoDragDrop(button, new DataObject(BookFormat, true), DragDropEffects.Move) == DragDropEffects.Move) target = _dropped;
+        }
+        finally
+        {
+            _dropped = _hovered = null;
+            // 확인 창은 끌기가 완전히 끝난 뒤에 띄운다.
+            Dispatcher.BeginInvoke(() => _ = model.EndDragAsync(target));
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>마우스 아래의 폴더나 장르 탭.</summary>
+    private static object? TargetOf(DragEventArgs e)
+    {
+        for (var x = e.OriginalSource as DependencyObject; x is not null; x = x is Visual ? VisualTreeHelper.GetParent(x) : LogicalTreeHelper.GetParent(x))
+            if (x is TreeViewItem or ListBoxItem && ((FrameworkElement)x).DataContext is FolderNode or ShelfTab) return ((FrameworkElement)x).DataContext;
+        return null;
+    }
+
+    private void DragBooks(DragEventArgs e)
+    {
+        var target = TargetOf(e);
+        if (!ReferenceEquals(target, _hovered)) (_hovered, _hoverStart) = (target, Environment.TickCount64);
+        // 접힌 폴더 위에 잠시 머물면 펼친다.
+        if (target is FolderNode { IsExpanded: false, Children.Count: > 0 } node && Environment.TickCount64 - _hoverStart > ExpandDelay.TotalMilliseconds) node.IsExpanded = true;
+        ScrollFolders(e.GetPosition(Folders));
+        e.Effects = Model.PointAt(target) ? DragDropEffects.Move : DragDropEffects.None;
+        MoveTip(e.GetPosition(this));
+    }
+
+    /// <summary>폴더 트리의 위아래 끝에 가까이 가면 가려진 폴더가 보이게 움직인다.</summary>
+    private void ScrollFolders(Point at)
+    {
+        const double edge = 24;
+        if (at.X < 0 || at.X > Folders.ActualWidth || at.Y < 0 || at.Y > Folders.ActualHeight || FindScroll(Folders) is not { } scroll) return;
+        if (at.Y < edge) scroll.LineUp();
+        else if (at.Y > Folders.ActualHeight - edge) scroll.LineDown();
+    }
+
+    private void MoveTip(Point at)
+    {
+        DragTip.UpdateLayout();
+        var place = (TranslateTransform)DragTip.RenderTransform;
+        place.X = Math.Max(0, Math.Min(at.X + 18, ActualWidth - DragTip.ActualWidth));
+        place.Y = Math.Max(0, at.Y + 22 + DragTip.ActualHeight > ActualHeight ? at.Y - 10 - DragTip.ActualHeight : at.Y + 22);
+    }
+
     private static string? Dropped(DragEventArgs e) => (e.Data.GetData(DataFormats.FileDrop) as string[])?.FirstOrDefault(Directory.Exists);
 
     private void OnDragOver(object sender, DragEventArgs e)
     {
-        e.Effects = Dropped(e) is null ? DragDropEffects.None : DragDropEffects.Link;
+        if (e.Data.GetDataPresent(BookFormat)) DragBooks(e);
+        else e.Effects = Dropped(e) is null ? DragDropEffects.None : DragDropEffects.Link;
         e.Handled = true;
     }
 
     private void OnDrop(object sender, DragEventArgs e)
     {
-        if (Dropped(e) is { } folder) Model.Open(folder);
+        if (e.Data.GetDataPresent(BookFormat))
+        {
+            _dropped = TargetOf(e);
+            e.Effects = Model.PointAt(_dropped) ? DragDropEffects.Move : DragDropEffects.None;
+        }
+        else if (Dropped(e) is { } folder) Model.Open(folder);
         e.Handled = true;
     }
 }

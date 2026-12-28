@@ -75,7 +75,7 @@ internal static partial class EpubReader
     [GeneratedRegex(@"<[^>]*>")]
     private static partial Regex Tag();
 
-    private static ZipArchiveEntry? FindOpf(ZipArchive zip)
+    internal static ZipArchiveEntry? FindOpf(ZipArchive zip)
     {
         if (Find(zip, "META-INF/container.xml") is { } container)
         {

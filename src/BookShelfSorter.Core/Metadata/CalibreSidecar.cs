@@ -15,9 +15,7 @@ internal static class CalibreSidecar
         {
             if (!opf.Exists || Scanning.BookScanner.IsCloudOnly(opf.Attributes)) return null;
             var stem = Path.GetFileNameWithoutExtension(bookPath);
-            var single = Directory.EnumerateFiles(folder).Where(BookFormats.IsSupported)
-                .All(x => Path.GetFileNameWithoutExtension(x).Equals(stem, StringComparison.OrdinalIgnoreCase));
-            if (!single) return null;
+            if (!CoverFile.IsOnlyBook(folder, stem)) return null;
             using var stream = MetadataService.OpenShared(opf.FullName);
             return OpfParser.Parse(stream);
         }

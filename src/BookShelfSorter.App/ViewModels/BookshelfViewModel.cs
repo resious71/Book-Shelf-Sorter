@@ -422,11 +422,73 @@ public sealed partial class BookshelfViewModel : ObservableObject
     private bool CanMove => _chosen.Count > 0 && Picker.IsComplete && main.Execution?.CanMoveShelved == true;
 
     [RelayCommand(CanExecute = nameof(CanMove))]
-    private Task MoveAsync()
+    private Task MoveAsync() => MoveToAsync(Moving(), Picker.Genre!.Name, Picker.Path);
+
+    private Task MoveToAsync(IReadOnlyList<ShelfBook> books, string genre, string? sub) => RelocateAsync(books, genre, sub, "고른 책을 옮길까요?", "이동",
+        "이미 그 분류에 있습니다. 다른 장르를 골라 주세요.", () => main.RememberGenre(ShelfMove.Groups(books), genre, sub));
+
+    // ── 끌어다 놓아 이동 (R92) ──
+
+    private string? _dragRoot;
+    private IReadOnlyList<ShelfBook> _dragged = [];
+    private object? _dropTarget;
+
+    /// <summary>끌고 있는 책 옆에 보여주는 말.</summary>
+    [ObservableProperty] public partial string DragText { get; set; } = "";
+
+    /// <summary>고르지 않은 책을 끌면 그 책만, 고른 책을 끌면 고른 책을 모두 끈다.</summary>
+    public void BeginDrag(ShelfCell cell)
     {
-        var books = Moving();
-        var (genre, sub) = (Picker.Genre!.Name, Picker.Path);
-        return RelocateAsync(books, genre, sub, "고른 책을 옮길까요?", "이동", "이미 그 분류에 있습니다. 다른 장르를 골라 주세요.", () => main.RememberGenre(ShelfMove.Groups(books), genre, sub));
+        if (!_chosen.Contains(cell)) Choose([cell]);
+        _dragged = Moving();
+        _dragRoot = ShelfMove.FindRoot(Folder, main.Target, _dragged);
+        PointAt(null);
+    }
+
+    /// <summary>놓을 곳을 가리킨다. 놓을 수 있으면 표시하고 true.</summary>
+    /// <param name="target"><see cref="FolderNode"/>나 <see cref="ShelfTab"/>. 그 밖의 곳이면 null.</param>
+    public bool PointAt(object? target)
+    {
+        var place = PlaceOf(target);
+        var moving = place is null ? _dragged.Count : _dragged.Count(x => !place.Holds(x));
+        var canDrop = place is not null && moving > 0 && main.Execution?.CanMoveShelved == true;
+        DragText = main.Execution?.CanMoveShelved != true ? "지금 하는 작업이 끝나면 옮길 수 있습니다"
+            : _dragRoot is null ? "대상 폴더 밖의 책이 섞여 있어 옮길 수 없습니다"
+            : place is null ? target is null ? $"{moving:N0}권 · 폴더나 장르 탭에 놓으세요" : "장르 폴더가 아니어서 놓을 수 없습니다"
+            : moving == 0 ? $"이미 {place.Name}에 있습니다" : $"{place.Name} · {moving:N0}권 이동";
+        Mark(canDrop ? target : null);
+        return canDrop;
+    }
+
+    /// <summary>끌기를 마친다. 놓은 곳이 있으면 한 번 더 묻고 옮긴다.</summary>
+    public Task EndDragAsync(object? target)
+    {
+        var (books, place) = (_dragged, PlaceOf(target));
+        Mark(null);
+        _dragged = [];
+        DragText = "";
+        books = place is null ? [] : [.. books.Where(x => !place.Holds(x))];
+        return books.Count == 0 || main.Execution?.CanMoveShelved != true ? Task.CompletedTask : MoveToAsync(books, place!.Genre, place.SubGenre);
+    }
+
+    private ShelfPlace? PlaceOf(object? target) => _dragRoot is null ? null : target switch
+    {
+        FolderNode node => ShelfMove.PlaceAt(Path.Combine(Folder, node.Path), _dragRoot, main.Settings.Genres),
+        ShelfTab { Genre: { } genre } when main.Settings.Genres.Any(x => x.Name == genre) => new ShelfPlace(genre, null),
+        _ => null,
+    };
+
+    private void Mark(object? target)
+    {
+        if (ReferenceEquals(_dropTarget, target)) return;
+        Set(_dropTarget, false);
+        Set(_dropTarget = target, true);
+
+        static void Set(object? x, bool value)
+        {
+            if (x is FolderNode node) node.IsDropTarget = value;
+            if (x is ShelfTab tab) tab.IsDropTarget = value;
+        }
     }
 
     // ── 시리즈로 묶기 (R90) ──

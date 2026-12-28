@@ -70,12 +70,60 @@ public sealed class BookshelfTests : IDisposable
         Assert.Equal((@"소설\추리", 0), novel.Children.Where(x => x.Name == "추리").Select(x => (x.Path, x.Books)).Single()); // 고른 폴더는 찾은 책이 없어도 남는다.
     }
 
+    // ── 끌어다 놓을 곳 (R92) ──
+
+    [Theory]
+    [InlineData("소설", "소설", null, false)]
+    [InlineData(@"소설\기타", "소설", null, true)]
+    [InlineData(@"소설\판타지", "소설", "판타지", false)]
+    [InlineData(@"소설\판타지\기타", "소설", "판타지", true)]
+    [InlineData(@"만화\소년·액션\배틀·모험", "만화", @"소년·액션\배틀·모험", false)]
+    public void Folder_shows_which_genre_it_holds(string folder, string genre, string? sub, bool isExact) =>
+        Assert.Equal(new ShelfPlace(genre, sub, isExact), ShelfMove.PlaceAt(_temp.At(@"books\" + folder), _temp.At("books"), new AppSettings().Genres));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("미분류")]
+    [InlineData("중복")]
+    [InlineData("내 폴더")]
+    [InlineData(@"소설\판타지\용의 숲")]
+    [InlineData(@"소설\판타지\기타\용의 숲")]
+    [InlineData(@"..\밖\소설")]
+    public void Other_folders_are_not_a_genre(string folder) => Assert.Null(ShelfMove.PlaceAt(_temp.At(@"books\" + folder), _temp.At("books"), new AppSettings().Genres));
+
+    [Fact]
+    public async Task Books_already_in_the_genre_are_not_moved_by_dropping()
+    {
+        Book("books/만화/소년·액션/배틀·모험/가.epub", "가");
+        Book("books/만화/소년·액션/기타/나.epub", "나");
+        Book("books/만화/기타/다.epub", "다");
+        Book("books/받은 책/라.epub", "라", "만화");
+        var books = await Read();
+        string In(ShelfPlace place) => string.Concat(books.Where(place.Holds).Select(x => x.Title).Order());
+        Assert.True(books.Single(x => x.Title == "라") is { Genre: "만화", IsGuess: true }); // 장르만 짐작한 책은 옮길 수 있어야 한다.
+        Assert.Equal("가나다", In(new("만화", null)));
+        Assert.Equal("다", In(new("만화", null, IsExact: true)));
+        Assert.Equal("가나", In(new("만화", "소년·액션")));
+        Assert.Equal("나", In(new("만화", "소년·액션", IsExact: true)));
+        Assert.Equal("가", In(new("만화", @"소년·액션\배틀·모험")));
+        Assert.Equal("", In(new("소설", null)));
+    }
+
     // ── 다른 분류로 이동 (R83) ──
 
     private WorkRunner Runner() => new(_temp.At("data"));
     private List<string> Files() => [.. Directory.EnumerateFiles(_temp.At("books"), "*", SearchOption.AllDirectories).Select(x => Path.GetRelativePath(_temp.At("books"), x).Replace('\\', '/')).Order(StringComparer.Ordinal)];
     private MovePlan Move(IReadOnlyList<ShelfBook> books, string genre, string? sub) =>
         ShelfMove.Plan(new MovePlanner(new ContentComparer()), TargetLibrary.Read(_temp.At("books"), null, Ct), books, genre, sub);
+
+    [Fact]
+    public async Task Books_chosen_before_the_shelf_was_read_again_are_still_found()
+    {
+        Book("books/소설/판타지/기타/용의 숲/용의 숲 1.epub", "용의 숲 1");
+        Book("books/소설/판타지/기타/다른 책.epub", "다른 책");
+        var chosen = await Read();
+        Assert.Equal(["다른 책", "용의 숲 1"], ShelfMove.WithSeries(chosen, await Read()).Select(x => x.Title).Order());
+    }
 
     [Fact]
     public async Task Chosen_volume_moves_with_its_series_and_can_be_undone()

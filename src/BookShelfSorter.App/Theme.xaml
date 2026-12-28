@@ -134,6 +134,12 @@
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                         </Trigger>
+                        <!-- 끌고 있는 책을 놓을 수 있는 곳(R92) -->
+                        <Trigger Property="Tag" Value="Drop">
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource SelectFill}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource SelectLine}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

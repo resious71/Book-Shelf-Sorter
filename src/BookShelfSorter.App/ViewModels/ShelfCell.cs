@@ -14,6 +14,8 @@ public sealed partial class ShelfTab(string? genre) : ObservableObject
     public string Name => Genre ?? "전체";
     public override string ToString() => Name;
     [ObservableProperty] public partial int Count { get; set; }
+    /// <summary>끌고 있는 책을 놓을 수 있는 탭으로 가리키고 있는지 여부(R92).</summary>
+    [ObservableProperty] public partial bool IsDropTarget { get; set; }
     public string Search { get; set; } = "";
     public string Folder { get; set; } = "";
 }

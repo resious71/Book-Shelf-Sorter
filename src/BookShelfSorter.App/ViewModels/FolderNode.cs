@@ -26,6 +26,8 @@ public sealed partial class FolderNode : ObservableObject
     public IReadOnlyList<FolderNode> Children { get; }
     [ObservableProperty] public partial bool IsExpanded { get; set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
+    /// <summary>끌고 있는 책을 놓을 수 있는 폴더로 가리키고 있는지 여부(R92).</summary>
+    [ObservableProperty] public partial bool IsDropTarget { get; set; }
 
     public IEnumerable<FolderNode> All => Children.SelectMany(x => x.All).Prepend(this);
 }

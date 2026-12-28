@@ -4,6 +4,23 @@ using BookShelfSorter.Core.Scanning;
 
 namespace BookShelfSorter.Core.Library;
 
+/// <summary>책을 끌어다 놓을 수 있는 분류(R92).</summary>
+/// <param name="SubGenre">'서브 장르\세부 장르'. '기타'이면 null.</param>
+/// <param name="IsExact">'기타' 폴더를 직접 가리켰는지 여부. 아니면 그 아래의 모든 분류를 포함한다.</param>
+public sealed record ShelfPlace(string Genre, string? SubGenre, bool IsExact = false)
+{
+    public string Name => SubGenre is null ? IsExact ? $"{Genre} › {GenreCatalog.Other}" : Genre : $"{Genre} › {GenreCatalog.Show(SubGenre)}";
+
+    /// <summary>이미 이 분류 안에 정리되어 있는지. 장르만 짐작한 책은 아직 그 자리에 있지 않다.</summary>
+    public bool Holds(ShelfBook book)
+    {
+        if (book.IsGuess || !book.Genre.Equals(Genre, StringComparison.OrdinalIgnoreCase)) return false;
+        if (SubGenre is null && !IsExact) return true;
+        var shown = GenreCatalog.Show(SubGenre);
+        return book.SubGenre.Equals(shown, StringComparison.OrdinalIgnoreCase) || !IsExact && book.SubGenre.StartsWith(shown + " › ", StringComparison.OrdinalIgnoreCase);
+    }
+}
+
 /// <summary>책장에서 고른 책을 다른 분류로 옮길 계획을 만든다(R83). 파일은 건드리지 않는다.</summary>
 public static class ShelfMove
 {
@@ -11,8 +28,9 @@ public static class ShelfMove
     public static IReadOnlyList<ShelfBook> WithSeries(IReadOnlyList<ShelfBook> chosen, IReadOnlyList<ShelfBook> all)
     {
         var series = chosen.Where(x => x.Series.Length > 0).Select(KeyOf).ToHashSet();
-        var single = chosen.Where(x => x.Series.Length == 0).ToHashSet();
-        return [.. all.Where(x => x.Series.Length == 0 ? single.Contains(x) : series.Contains(KeyOf(x)))];
+        // 책장을 다시 읽으면 같은 책도 새로 만들어지므로 파일로 비교한다.
+        var single = chosen.Where(x => x.Series.Length == 0).Select(x => x.Main.File.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. all.Where(x => x.Series.Length == 0 ? single.Contains(x.Main.File.FullPath) : series.Contains(KeyOf(x)))];
     }
 
     private static (string, string, string, bool) KeyOf(ShelfBook x) => (x.Genre, x.SubGenre, x.Series.ToUpperInvariant(), x.IsGuess);
@@ -26,6 +44,23 @@ public static class ShelfMove
         target = PathRules.Normalize(target);
         if (books.SelectMany(x => x.Files).All(x => PathRules.IsSameOrInside(x.File.FullPath, target))) return target;
         return PathRules.IsSameOrInside(target, shelf) ? null : shelf;
+    }
+
+    /// <summary>폴더가 나타내는 분류. 장르 목록에 없는 폴더나 시리즈 폴더면 null.</summary>
+    /// <param name="root"><see cref="FindRoot"/>로 정한 폴더.</param>
+    public static ShelfPlace? PlaceAt(string folder, string root, IReadOnlyList<GenreDefinition> genres)
+    {
+        folder = PathRules.Normalize(folder);
+        if (!PathRules.IsSameOrInside(folder, root)) return null;
+        var parts = Path.GetRelativePath(root, folder).Split(Path.DirectorySeparatorChar);
+        static string? Match(IEnumerable<string> names, string name) => names.FirstOrDefault(x => x.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (genres.FirstOrDefault(x => x.Name.Equals(parts[0], StringComparison.OrdinalIgnoreCase)) is not { } genre) return null;
+        if (parts.Length == 1) return new(genre.Name, null);
+        if (parts.Length == 2 && parts[1] == GenreCatalog.Other) return new(genre.Name, null, IsExact: true);
+        if (parts.Length > 3 || Match(genre.Parents, parts[1]) is not { } parent) return null;
+        if (parts.Length == 2) return new(genre.Name, parent);
+        if (parts[2] == GenreCatalog.Other) return new(genre.Name, parent, IsExact: true);
+        return Match(genre.DetailsOf(parent), parts[2]) is { } detail ? new(genre.Name, $"{parent}{GenreCatalog.Separator}{detail}") : null;
     }
 
     /// <param name="library"><see cref="FindRoot"/>로 정한 폴더의 지금 상태.</param>

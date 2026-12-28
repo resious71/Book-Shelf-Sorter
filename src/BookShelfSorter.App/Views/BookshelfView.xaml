@@ -12,6 +12,11 @@
                 <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="ShelfChip" TargetType="ListBoxItem" BasedOn="{StaticResource ChipItem}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsDropTarget}" Value="True"><Setter Property="Tag" Value="Drop" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
         <!-- 표지가 없는 책의 겉모습 -->
         <Style x:Key="BlankCover" TargetType="Border">
             <Setter Property="CornerRadius" Value="3,6,6,3" />
@@ -100,7 +105,7 @@
                     <TextBlock Text="{Binding Folder}" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TargetInk}" ToolTip="{Binding Folder}" AutomationProperties.AutomationId="ShelfFolder" />
                 </DockPanel>
             </Border>
-            <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,12,0,0" ItemContainerStyle="{StaticResource ChipItem}"
+            <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,12,0,0" ItemContainerStyle="{StaticResource ShelfChip}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="장르 탭">
                 <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
@@ -130,8 +135,8 @@
             <Border Style="{StaticResource Card}" Padding="8,14,8,8">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="폴더로 찾기" FontWeight="SemiBold" Margin="8,0,0,2" Foreground="{DynamicResource TargetInk}" />
-                    <TextBlock DockPanel.Dock="Top" Text="폴더를 누르면 하위 폴더가 펼쳐지고, 그 안의 책만 보입니다." Style="{StaticResource Hint}" Margin="8,0,8,8" />
-                    <TreeView ItemsSource="{Binding Tree}" SelectedItemChanged="OnFolderSelected" Background="Transparent" BorderThickness="0"
+                    <TextBlock DockPanel.Dock="Top" Text="폴더를 누르면 하위 폴더가 펼쳐지고, 그 안의 책만 보입니다. 책을 폴더나 장르 탭에 끌어다 놓으면 그 분류로 옮깁니다." Style="{StaticResource Hint}" Margin="8,0,8,8" />
+                    <TreeView x:Name="Folders" ItemsSource="{Binding Tree}" SelectedItemChanged="OnFolderSelected" Background="Transparent" BorderThickness="0"
                               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="책장 폴더">
                         <TreeView.ItemContainerStyle>
                             <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
@@ -142,11 +147,25 @@
                         </TreeView.ItemContainerStyle>
                         <TreeView.ItemTemplate>
                             <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                <StackPanel Orientation="Horizontal" ToolTip="{Binding Name}">
-                                    <ui:SymbolIcon Symbol="Folder24" Filled="True" FontSize="16" Margin="0,0,6,0" Foreground="{DynamicResource TargetInk}" Opacity="0.75" />
-                                    <TextBlock Text="{Binding Name}" MaxWidth="118" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Books, StringFormat=N0}" Margin="8,0,0,0" Opacity="0.7" />
-                                </StackPanel>
+                                <Border CornerRadius="4" BorderThickness="1" Margin="-4,-2" Padding="3,1">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="Transparent" />
+                                            <Setter Property="BorderBrush" Value="Transparent" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource SelectFill}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource SelectLine}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal" ToolTip="{Binding Name}">
+                                        <ui:SymbolIcon Symbol="Folder24" Filled="True" FontSize="16" Margin="0,0,6,0" Foreground="{DynamicResource TargetInk}" Opacity="0.75" />
+                                        <TextBlock Text="{Binding Name}" MaxWidth="118" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Books, StringFormat=N0}" Margin="8,0,0,0" Opacity="0.7" />
+                                    </StackPanel>
+                                </Border>
                             </HierarchicalDataTemplate>
                         </TreeView.ItemTemplate>
                     </TreeView>
@@ -202,7 +221,7 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
                                                         <Button Style="{StaticResource ShelfBook}" Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=views:BookshelfView}}" CommandParameter="{Binding}"
-                                                                MouseDoubleClick="OnBookDoubleClick" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Book.Formats, Mode=OneTime}" />
+                                                                MouseDoubleClick="OnBookDoubleClick" PreviewMouseLeftButtonDown="OnBookPressed" PreviewMouseMove="OnBookMoved" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Book.Formats, Mode=OneTime}" />
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
@@ -270,5 +289,11 @@
             </Border>
         </Grid>
         <views:JobProgressBar Grid.Row="2" DataContext="{Binding Job}" Margin="0,12,0,0" Visibility="{Binding IsRunning, Converter={StaticResource VisibleIfTrue}}" />
+        <!-- 끌고 있는 책을 따라다니는 안내(R92). 놓을 곳을 가리지 않게 마우스는 통과시킨다. -->
+        <Border x:Name="DragTip" Grid.RowSpan="3" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Panel.ZIndex="10" CornerRadius="6" Padding="10,5,10,6" BorderThickness="1"
+                Background="{DynamicResource SelectFill}" BorderBrush="{DynamicResource SelectLine}" Visibility="{Binding DragText, Converter={StaticResource VisibleIfPresent}}">
+            <Border.RenderTransform><TranslateTransform /></Border.RenderTransform>
+            <TextBlock Text="{Binding DragText}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.AutomationId="ShelfDragText" />
+        </Border>
     </Grid>
 </UserControl>
