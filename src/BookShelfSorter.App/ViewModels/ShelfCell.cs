@@ -22,8 +22,18 @@ public sealed partial class ShelfTab(string? genre) : ObservableObject
     public SeriesKey? Series { get; set; }
 }
 
-/// <summary>책장의 한 칸. 제목이 있으면 선반 이름, 아니면 책이 꽂힌 선반이다.</summary>
-public sealed record ShelfRow(string Header, int Count, IReadOnlyList<ShelfCell> Cells)
+/// <summary>분류 하나의 선반. 이름표와 그 아래의 모든 줄이 함께 쓴다.</summary>
+public sealed partial class ShelfSection(string genre, string subGenre) : ObservableObject
+{
+    public string Genre { get; } = genre;
+    public string SubGenre { get; } = subGenre;
+    public string Name => SubGenre.Length == 0 ? Genre : $"{Genre} › {SubGenre}";
+    /// <summary>끌고 있는 책을 놓을 수 있는 선반으로 가리키고 있는지 여부(R92).</summary>
+    [ObservableProperty] public partial bool IsDropTarget { get; set; }
+}
+
+/// <summary>책장의 한 줄. 제목이 있으면 선반 이름, 아니면 책이 꽂힌 선반이다.</summary>
+public sealed record ShelfRow(string Header, int Count, IReadOnlyList<ShelfCell> Cells, ShelfSection Section)
 {
     public override string ToString() => Header;
 }

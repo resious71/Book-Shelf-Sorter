@@ -108,8 +108,8 @@ public partial class BookshelfView : UserControl
         object? target = null;
         try
         {
-            // 다른 프로그램에는 아무것도 넘기지 않도록 이 앱만 아는 형식으로 끈다.
-            if (DragDrop.DoDragDrop(button, new DataObject(BookFormat, true), DragDropEffects.Move) == DragDropEffects.Move) target = _dropped;
+            // 책장이 움직이면 끌던 단추가 화면에서 없어질 수 있으므로 화면 전체에서 끈다. 다른 프로그램에는 아무것도 넘기지 않도록 이 앱만 아는 형식으로 끈다.
+            if (DragDrop.DoDragDrop(this, new DataObject(BookFormat, true), DragDropEffects.Move) == DragDropEffects.Move) target = _dropped;
         }
         finally
         {
@@ -120,11 +120,12 @@ public partial class BookshelfView : UserControl
         e.Handled = true;
     }
 
-    /// <summary>마우스 아래의 폴더나 장르 탭.</summary>
+    /// <summary>마우스 아래의 폴더, 장르 탭, 선반.</summary>
     private static object? TargetOf(DragEventArgs e)
     {
         for (var x = e.OriginalSource as DependencyObject; x is not null; x = x is Visual ? VisualTreeHelper.GetParent(x) : LogicalTreeHelper.GetParent(x))
             if (x is TreeViewItem or ListBoxItem && ((FrameworkElement)x).DataContext is FolderNode or ShelfTab) return ((FrameworkElement)x).DataContext;
+            else if (x is FrameworkElement { DataContext: ShelfRow row }) return row.Section;
         return null;
     }
 
@@ -134,18 +135,18 @@ public partial class BookshelfView : UserControl
         if (!ReferenceEquals(target, _hovered)) (_hovered, _hoverStart) = (target, Environment.TickCount64);
         // 접힌 폴더 위에 잠시 머물면 펼친다.
         if (target is FolderNode { IsExpanded: false, Children.Count: > 0 } node && Environment.TickCount64 - _hoverStart > ExpandDelay.TotalMilliseconds) node.IsExpanded = true;
-        ScrollFolders(e.GetPosition(Folders));
+        ScrollEdge(Folders, e.GetPosition(Folders), 24, 16);
+        ScrollEdge(Shelves, e.GetPosition(Shelves), 40, 28);
         e.Effects = Model.PointAt(target) ? DragDropEffects.Move : DragDropEffects.None;
         MoveTip(e.GetPosition(this));
     }
 
-    /// <summary>폴더 트리의 위아래 끝에 가까이 가면 가려진 폴더가 보이게 움직인다.</summary>
-    private void ScrollFolders(Point at)
+    /// <summary>폴더 트리나 책장의 위아래 끝에 가까이 가면 가려진 곳이 보이게 움직인다. 끄는 동안 되풀이해서 불린다.</summary>
+    private static void ScrollEdge(FrameworkElement list, Point at, double edge, double step)
     {
-        const double edge = 24;
-        if (at.X < 0 || at.X > Folders.ActualWidth || at.Y < 0 || at.Y > Folders.ActualHeight || FindScroll(Folders) is not { } scroll) return;
-        if (at.Y < edge) scroll.LineUp();
-        else if (at.Y > Folders.ActualHeight - edge) scroll.LineDown();
+        if (at.X < 0 || at.X > list.ActualWidth || at.Y < 0 || at.Y > list.ActualHeight || FindScroll(list) is not { } scroll) return;
+        if (at.Y < edge) scroll.ScrollToVerticalOffset(scroll.VerticalOffset - step);
+        else if (at.Y > list.ActualHeight - edge) scroll.ScrollToVerticalOffset(scroll.VerticalOffset + step);
     }
 
     private void MoveTip(Point at)

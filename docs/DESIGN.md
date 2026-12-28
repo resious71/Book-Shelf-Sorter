@@ -359,7 +359,7 @@ winget install Microsoft.DotNet.SDK.10
 | R88, R89 | - | 확인 목록 | 완료 후 추가 |
 | R90 | Library(`ShelfMove.Bind`) | 책장, `SeriesWindow` | 완료 후 추가 |
 | R91 | - | 책장(`FormatBadge`) | 완료 후 추가 |
-| R92 | Library(`ShelfMove.PlaceAt`) | 책장 | 완료 후 추가 |
+| R92 | Library(`ShelfMove.PlaceAt`, `PlaceOfShelf`) | 책장 | 완료 후 추가 |
 | R93 | Library(`ShelfMove.SeriesFor`, `AddTo`) | 책장, `AddToSeriesWindow` | 완료 후 추가 |
 | R94 | Library(`Bookshelf.Stack`, `SeriesKey`) | 책장 | 완료 후 추가 |
 

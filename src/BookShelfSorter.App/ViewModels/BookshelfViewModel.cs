@@ -25,6 +25,8 @@ public sealed partial class BookshelfViewModel : ObservableObject
     /// <summary>두 권 이상 있는 시리즈를 모은 칸(R94).</summary>
     private Dictionary<SeriesKey, ShelfCell> _stacks = [];
     private List<ShelfCell> _shown = [];
+    /// <summary>한 번 만든 선반. 끄는 동안 줄을 다시 나눠도 놓을 곳 표시가 남도록 다시 쓴다.</summary>
+    private readonly Dictionary<(string Genre, string SubGenre), ShelfSection> _sections = [];
     /// <summary>선반마다 찾은 권수.</summary>
     private Dictionary<(string Genre, string SubGenre), int> _counts = [];
     private HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
@@ -130,6 +132,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         _books = null;
         _cells.Clear();
         _stacks.Clear();
+        _sections.Clear();
         _covers.Clear();
         _expanded.Clear();
         _filter?.Cancel();
@@ -344,8 +347,11 @@ public sealed partial class BookshelfViewModel : ObservableObject
     partial void OnColumnsChanged(int value) => Arrange();
 
     /// <summary>서브 장르마다 이름표를 붙이고, 선반 하나에 들어갈 만큼 나눠 꽂는다.</summary>
-    private void Arrange() => Rows = [.. _shown.GroupBy(x => (x.Book.Genre, x.Book.SubGenre)).SelectMany(x => x.Chunk(Columns).Select(y => new ShelfRow("", 0, y))
-        .Prepend(new ShelfRow(x.Key.SubGenre.Length == 0 ? x.Key.Genre : $"{x.Key.Genre} › {x.Key.SubGenre}", _counts.GetValueOrDefault(x.Key), [])))];
+    private void Arrange() => Rows = [.. _shown.GroupBy(x => (x.Book.Genre, x.Book.SubGenre)).SelectMany(x =>
+    {
+        if (!_sections.TryGetValue(x.Key, out var section)) _sections[x.Key] = section = new ShelfSection(x.Key.Genre, x.Key.SubGenre);
+        return x.Chunk(Columns).Select(y => new ShelfRow("", 0, y, section)).Prepend(new ShelfRow(section.Name, _counts.GetValueOrDefault(x.Key), [], section));
+    })];
 
     // ── 표지와 책 정보 ──
 
@@ -486,15 +492,18 @@ public sealed partial class BookshelfViewModel : ObservableObject
     }
 
     /// <summary>놓을 곳을 가리킨다. 놓을 수 있으면 표시하고 true.</summary>
-    /// <param name="target"><see cref="FolderNode"/>나 <see cref="ShelfTab"/>. 그 밖의 곳이면 null.</param>
+    /// <param name="target"><see cref="FolderNode"/>, <see cref="ShelfTab"/>, <see cref="ShelfSection"/>. 그 밖의 곳이면 null.</param>
     public bool PointAt(object? target)
     {
         var place = PlaceOf(target);
         var moving = place is null ? _dragged.Count : _dragged.Count(x => !place.Holds(x));
         var canDrop = place is not null && moving > 0 && main.Execution?.CanMoveShelved == true;
+        // 끌기를 시작한 선반 위에서는 놓을 수 없다는 말 대신 놓을 곳을 알려준다.
+        if (!canDrop && target is ShelfSection home && _dragged.All(x => x.Genre == home.Genre && x.SubGenre == home.SubGenre)) (target, place, moving) = (null, null, _dragged.Count);
         DragText = main.Execution?.CanMoveShelved != true ? "지금 하는 작업이 끝나면 옮길 수 있습니다"
             : _dragRoot is null ? "대상 폴더 밖의 책이 섞여 있어 옮길 수 없습니다"
-            : place is null ? target is null ? $"{moving:N0}권 · 폴더나 장르 탭에 놓으세요" : "장르 폴더가 아니어서 놓을 수 없습니다"
+            : place is null ? target is null ? $"{moving:N0}권 · 폴더, 장르 탭, 다른 선반에 놓으세요"
+                : target is ShelfSection ? "이 선반에는 놓을 수 없습니다" : "장르 폴더가 아니어서 놓을 수 없습니다"
             : moving == 0 ? $"이미 {place.Name}에 있습니다" : $"{place.Name} · {moving:N0}권 이동";
         Mark(canDrop ? target : null);
         return canDrop;
@@ -514,6 +523,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
     private ShelfPlace? PlaceOf(object? target) => _dragRoot is null ? null : target switch
     {
         FolderNode node => ShelfMove.PlaceAt(Path.Combine(Folder, node.Path), _dragRoot, main.Settings.Genres),
+        ShelfSection shelf => ShelfMove.PlaceOfShelf(shelf.Genre, shelf.SubGenre, main.Settings.Genres),
         ShelfTab { Genre: { } genre } when main.Settings.Genres.Any(x => x.Name == genre) => new ShelfPlace(genre, null),
         _ => null,
     };
@@ -528,6 +538,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         {
             if (x is FolderNode node) node.IsDropTarget = value;
             if (x is ShelfTab tab) tab.IsDropTarget = value;
+            if (x is ShelfSection shelf) shelf.IsDropTarget = value;
         }
     }
 

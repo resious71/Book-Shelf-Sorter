@@ -6,7 +6,7 @@ namespace BookShelfSorter.Core.Library;
 
 /// <summary>책을 끌어다 놓을 수 있는 분류(R92).</summary>
 /// <param name="SubGenre">'서브 장르\세부 장르'. '기타'이면 null.</param>
-/// <param name="IsExact">'기타' 폴더를 직접 가리켰는지 여부. 아니면 그 아래의 모든 분류를 포함한다.</param>
+/// <param name="IsExact">'기타' 폴더나 선반처럼 그 분류만 가리켰는지 여부. 아니면 그 아래의 모든 분류를 포함한다.</param>
 public sealed record ShelfPlace(string Genre, string? SubGenre, bool IsExact = false)
 {
     public string Name => SubGenre is null ? IsExact ? $"{Genre} › {GenreCatalog.Other}" : Genre : $"{Genre} › {GenreCatalog.Show(SubGenre)}";
@@ -68,6 +68,15 @@ public static class ShelfMove
         if (parts.Length == 2) return new(genre.Name, parent);
         if (parts[2] == GenreCatalog.Other) return new(genre.Name, parent, IsExact: true);
         return Match(genre.DetailsOf(parent), parts[2]) is { } detail ? new(genre.Name, $"{parent}{GenreCatalog.Separator}{detail}") : null;
+    }
+
+    /// <summary>책장의 선반이 나타내는 분류. 미분류나 중복처럼 장르 목록에 없으면 null.</summary>
+    /// <param name="subGenre">화면에 보이는 '서브 장르 › 세부 장르'.</param>
+    public static ShelfPlace? PlaceOfShelf(string genre, string subGenre, IReadOnlyList<GenreDefinition> genres)
+    {
+        if (genres.FirstOrDefault(x => x.Name == genre) is not { } found) return null;
+        if (subGenre == GenreCatalog.Other) return new(genre, null, IsExact: true);
+        return found.SubGenres.FirstOrDefault(x => GenreCatalog.Show(x) == subGenre) is { } sub ? new(genre, sub, IsExact: true) : null;
     }
 
     /// <param name="library"><see cref="FindRoot"/>로 정한 폴더의 지금 상태.</param>

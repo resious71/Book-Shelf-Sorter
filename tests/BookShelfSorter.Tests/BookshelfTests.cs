@@ -109,6 +109,25 @@ public sealed class BookshelfTests : IDisposable
         Assert.Equal("", In(new("소설", null)));
     }
 
+    [Fact]
+    public async Task Each_shelf_is_a_place_to_drop_books()
+    {
+        Book("books/소설/판타지/정통 판타지/가.epub", "가");
+        Book("books/소설/판타지/기타/나.epub", "나");
+        Book("books/소설/기타/다.epub", "다");
+        Book("books/미분류/라.epub", "라");
+        var (books, genres) = (await Read(), new AppSettings().Genres);
+        ShelfPlace? Of(string title) => books.Single(x => x.Title == title) is var x ? ShelfMove.PlaceOfShelf(x.Genre, x.SubGenre, genres) : null;
+        Assert.Equal(new ShelfPlace("소설", @"판타지\정통 판타지", true), Of("가"));
+        Assert.Equal(new ShelfPlace("소설", "판타지", true), Of("나"));
+        Assert.Equal(new ShelfPlace("소설", null, true), Of("다"));
+        Assert.Null(Of("라"));
+        Assert.Null(ShelfMove.PlaceOfShelf("중복", "", genres));
+        Assert.Null(ShelfMove.PlaceOfShelf("소설", "없는 장르", genres));
+        // 선반은 그 분류만 뜻한다. 세부 장르에 있는 책도 서브 장르의 선반으로 옮길 수 있다.
+        foreach (var title in new[] { "가", "나", "다" }) Assert.Equal(title, Assert.Single(books, Of(title)!.Holds).Title);
+    }
+
     // ── 다른 분류로 이동 (R83) ──
 
     private WorkRunner Runner() => new(_temp.At("data"));

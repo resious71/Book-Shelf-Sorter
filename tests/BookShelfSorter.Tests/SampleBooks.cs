@@ -25,7 +25,9 @@ public static class SampleBooks
         {
             foreach (var (name, text) in files)
             {
-                using var entry = zip.CreateEntry(name).Open();
+                var item = zip.CreateEntry(name);
+                item.LastWriteTime = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero); // 만든 때가 달라도 내용이 같으면 같은 파일이 되게 한다.
+                using var entry = item.Open();
                 entry.Write(Encoding.UTF8.GetBytes(text));
             }
         }
