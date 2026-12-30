@@ -9,7 +9,7 @@
 | | 항목 | 결정 |
 |---|---|---|
 | D1 | 개발 기술 | C# / .NET 10 / WPF. SDK 10.0.405를 설치했다. |
-| D2 | 온라인 도서 정보 | 국립중앙도서관 + 도서관 정보나루, 외국 도서는 Google Books와 Apple Books(선택, 2026-12-26 추가) |
+| D2 | 온라인 도서 정보 | 국립중앙도서관 + 도서관 정보나루 + 예스24(2026-12-30 추가), 외국 도서는 Google Books와 Apple Books(선택, 2026-12-26 추가) |
 | D3 | OCR | Windows 내장 OCR |
 | D4 | AI 모델 | 기본 Claude Opus 5.6, 설정에서 Sonnet 5.6과 Haiku 5.5로 변경 가능 |
 
@@ -77,7 +77,7 @@ O: 있으면 읽음, △: 일부만 또는 불확실, X: 읽지 않음(파일명
 
 한국어 책의 장르를 가장 자세히 주던 두 서비스를 **쓸 수 없다.**
 
-- **알라딘 OpenAPI**: 2026-10-30 종료([공식 공지](https://blog.aladin.co.kr/openapi/5353304)).
+- **알라딘 OpenAPI**: 2026-10-30 종료([공식 공지](https://blog.aladin.co.kr/cscenter/17483675)). 2026-12-30에 직접 요청해 "OpenAPI서비스는 종료되었습니다"(오류 999)를 확인했다.
 - **네이버 책 검색 API**: 2026-07-31 종료되었다고 보도됨([TokenPost](https://www.tokenpost.kr/news/ai/403521)). [NAVER API HUB 문서](https://api.ncloud-docs.com/docs/naver-api-hub-overview)의 검색 API 목록에도 책이 없다.
 
 ### 비교
@@ -86,6 +86,7 @@ O: 있으면 읽음, △: 일부만 또는 불확실, X: 읽지 않음(파일명
 |---|---|---|---|---|
 | [국립중앙도서관 ISBN 서지정보](https://www.nl.go.kr/NL/contents/N31101030500.do) | KDC, 부가기호, 주제, 총서명, 권차 | ISBN, 제목, 저자, 전자책 여부 | 공식 페이지에 없음 | **1순위** |
 | [도서관 정보나루](https://www.data4library.kr/apiUtilization) | 주제분류(KDC), 권, 부가기호 | ISBN, 제목, 저자, 키워드 | 하루 500건, IP를 등록하면 30,000건 | **2순위** |
+| [예스24 Open API](https://developers.yes24.com) | 분야(`국내도서-소설/시/희곡`처럼 대체로 두 단계) | ISBN13, 검색어 | 문서마다 다름(하루 20,000 또는 5,000건). 앱은 5,000건으로 시작 | **3순위**: 넓은 분야만 알려 줌 |
 | [Google Books](https://developers.google.com/books/docs/v1/using) | categories(대부분 영어, 포괄적) | ISBN, 제목, 저자 | 문서에 없음 | **외국 도서용** |
 | [Apple Books](https://performance-partners.apple.com/search-api) | genres(영어, 자세함) | 제목·저자 | 분당 약 20회 | **외국 도서용 온라인 서점**: 키 없음, 한국 책은 거의 없음 |
 | [카카오 책 검색](https://developers.kakao.com/docs/ko/daum-search/dev-guide) | 없음 | 제목, ISBN 등 | - | 제외: 장르 없음 |
@@ -96,6 +97,8 @@ O: 있으면 읽음, △: 일부만 또는 불확실, X: 읽지 않음(파일명
   - 정보나루의 한도는 공식 공지에서 확인했다. 국립중앙도서관의 한도, 두 서비스의 결과 저장 조건과 출처 표시 방법은 공식 페이지에서 찾지 못했다.
   - Google API 약관은 응답을 캐시 헤더가 허용하는 기간보다 오래 저장하지 못하게 한다. 그래서 Google의 응답은 저장하지 않고, 우리 장르로 바꾼 결과만 저장한다(R40).
   - 조회 결과는 찾은 책 180일, 찾지 못한 책 30일 동안 다시 쓴다. 분류 근거에 서비스 이름을 표시한다.
+- **예스24(R97)**: 분야는 `Yes24Reader`가 바꾼다. 여러 장르가 섞인 분야는 후보를 함께 적어 확인할 책으로 표시하고, 뒤의 AI가 바꿀 수 있게 한다. 약관에 따라 책 정보에 출처와 상품 링크(`Classification.Link`)를 보여주고, 바꾼 결과만 30일 동안 다시 쓴다. 링크는 `yes24.com`의 주소만 연다.
+- **서비스별 켜기·끄기(R96)**: 끈 서비스는 `AppSettings.OnlineOff`에 저장하고, `UsableKeys`가 켜져 있고 키가 있는 서비스만 고른다. 옛 설정에는 값이 없어 모두 켜진 것으로 본다.
 - 정보나루의 표지 그림은 저장이 금지되어 있으므로 사용하지 않는다.
 
 ### 분류 정확도에 미치는 영향
@@ -362,6 +365,9 @@ winget install Microsoft.DotNet.SDK.10
 | R92 | Library(`ShelfMove.PlaceAt`, `PlaceOfShelf`) | 책장 | 완료 후 추가 |
 | R93 | Library(`ShelfMove.SeriesFor`, `AddTo`) | 책장, `AddToSeriesWindow` | 완료 후 추가 |
 | R94 | Library(`Bookshelf.Stack`, `SeriesKey`) | 책장 | 완료 후 추가 |
+| R95 | Library(`Bookshelf`) | 책장 | 완료 후 추가 |
+| R96 | Storage(`AppSettings.OnlineOff`) | 설정 | 완료 후 추가 |
+| R97 | Online(`Yes24Reader`) | 설정, 책 정보 | 완료 후 추가 |
 
 ## 12. 남은 위험
 

@@ -116,7 +116,7 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
 
     private IEnumerable<OnlineProvider> OrderOf(Unit unit)
     {
-        OnlineProvider[] korean = [OnlineProvider.NationalLibrary, OnlineProvider.Data4Library], foreign = [OnlineProvider.GoogleBooks];
+        OnlineProvider[] korean = [OnlineProvider.NationalLibrary, OnlineProvider.Data4Library, OnlineProvider.Yes24], foreign = [OnlineProvider.GoogleBooks];
         // Apple에는 외국 책만 있다. 찾을 수 없는 한글 제목은 보내지 않는다(R74).
         if (!unit.IsKorean && !unit.Target.Title.Any(x => x is >= '가' and <= '힣')) foreign = [.. foreign, OnlineProvider.AppleBooks];
         if (options.SavedOnly) return unit.IsKorean ? [.. korean, .. foreign] : [.. foreign, .. korean];
@@ -230,6 +230,17 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
             var numbered = books.FirstOrDefault(x => KdcMapper.Map(x.Kdc, x.AddCode) is not null && x.Kdc is not null) ?? books.FirstOrDefault(x => KdcMapper.Map(x.Kdc, x.AddCode) is not null);
             return answer with { Kdc = numbered?.Kdc, AddCode = numbered?.AddCode, Series = OnlineMatcher.ReadSeries(target, books) };
         }
+        if (provider == OnlineProvider.Yes24)
+        {
+            // 약관이 서점의 자료를 모아 두지 못하게 하므로, 우리 장르로 바꾼 결과와 출처만 남긴다(R97).
+            answer = answer with { Series = OnlineMatcher.ReadSeries(target, books), Link = books.Select(x => x.Link).FirstOrDefault(x => x is not null) };
+            var key = TextKey.ForTitle(target.Title);
+            var same = books.Where(x => TextKey.ForTitle(x.Title) == key).ToList();
+            return Yes24Reader.PickGenre(same.Count > 0 ? same : books, catalog) is { } genre ? answer with
+            {
+                Genre = genre.Genre, SubGenre = genre.SubGenre, IsRough = genre.IsRough, Conflict = genre.Conflict, Link = genre.Link ?? answer.Link,
+            } : answer;
+        }
         if (provider == OnlineProvider.AppleBooks) return PickApple(target, books, catalog) is { } picked ? answer with
         {
             Genre = picked.Genre, SubGenre = picked is { IsBroad: true, Genre: "소설", SubGenre: null } ? "외국소설" : picked.SubGenre,
@@ -266,7 +277,7 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
         var level = isRough || answer.IsBroad || conflict is not null ? Confidence.Low : isExact ? answer.Match : Confidence.Medium;
         var number = answer.Kdc is not null ? $"KDC {answer.Kdc}, " : answer.AddCode is not null && kdc is not null ? $"부가기호 {answer.AddCode}, " : "";
         return new StageResult(new Classification.Classification(genre, sub, ClassificationSource.Automatic, level, $"{name}({number}{answer.MatchedBy} 일치)",
-            IsProvisional: level == Confidence.Low || !isExact) { Method = ClassificationMethod.Online }, conflict) 
+            IsProvisional: level == Confidence.Low || !isExact) { Method = ClassificationMethod.Online, Link = answer.Link }, conflict) 
         {
             IsRough = isRough, Series = answer.Series, IsGenreSure = conflict is null && answer.Match >= Confidence.Medium && (isRough || !answer.IsBroad),
         };

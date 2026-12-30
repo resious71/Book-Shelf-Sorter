@@ -31,6 +31,8 @@ public sealed record AppSettings
     public bool UseOnline { get; init; }
     /// <summary>키가 필요 없는 온라인 서점(Apple Books)에서도 외국 책을 찾는다(R74). <see cref="UseOnline"/>을 켰을 때만 쓴다.</summary>
     public bool UseAppleBooks { get; init; }
+    /// <summary>키가 필요한 서비스 가운데 사용자가 끈 것(R96). 키는 그대로 둔다.</summary>
+    public IReadOnlyList<OnlineProvider> OnlineOff { get; init; } = [];
     /// <summary>책장 탭에서 마지막으로 연 폴더(R75). 비어 있으면 대상 폴더를 보여준다.</summary>
     public string ShelfFolder { get; init; } = "";
     /// <summary>서비스별 하루 최대 조회 수. 적지 않은 서비스는 처음 값을 쓰고, 0이면 제한하지 않는다.</summary>
@@ -47,6 +49,13 @@ public sealed record AppSettings
     public int GenreEdition { get; init; } = 2;
     /// <summary>위에 있는 규칙을 먼저 적용한다.</summary>
     public IReadOnlyList<ClassificationRule> Rules { get; init; } = [];
+
+    /// <summary>온라인 조회에서 이 서비스를 켜 두었는지 여부(R96).</summary>
+    public bool IsOn(OnlineProvider provider) => ProviderInfo.Of(provider).NeedsKey ? !OnlineOff.Contains(provider) : UseAppleBooks;
+
+    /// <summary>조회할 수 있는 서비스와 인증키. 켜 두었고 키가 있거나 키가 필요 없는 곳만 고른다.</summary>
+    public IReadOnlyDictionary<OnlineProvider, string> UsableKeys(IReadOnlyDictionary<OnlineProvider, string> keys) =>
+        ProviderInfo.All.Where(x => IsOn(x.Id) && (!x.NeedsKey || keys.ContainsKey(x.Id))).ToDictionary(x => x.Id, x => x.NeedsKey ? keys[x.Id] : "");
 
     /// <summary>방금 쓴 폴더를 맨 앞에 두고, 같은 폴더는 하나만 남긴다.</summary>
     public static IReadOnlyList<string> AddRecent(IReadOnlyList<string> recent, string folder) =>
@@ -90,6 +99,7 @@ public sealed class SettingsStore(string dataDirectory)
                 RecentSources = loaded.RecentSources ?? [],
                 RecentTargets = loaded.RecentTargets ?? [],
                 ExcludedFolders = loaded.ExcludedFolders ?? [],
+                OnlineOff = loaded.OnlineOff ?? [],
                 OnlineLimits = loaded.OnlineLimits ?? new Dictionary<OnlineProvider, int>(),
                 Genres = loaded.Genres is { Count: > 0 } saved ? Upgrade(saved, isOld, isCoarse) : GenreCatalog.Default,
                 GenreLevels = 3,

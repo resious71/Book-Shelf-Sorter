@@ -308,7 +308,7 @@ public sealed partial class BookListViewModel : ObservableObject
             var skipped = result.SkippedFolders.Concat(_library?.SkippedFolders ?? []).ToList();
             if (!IsSimulation || IsFull)
             {
-                if (settings.UseOnline && !_usesOnline) report = $"인증키가 없어 온라인 조회를 하지 않았습니다. {report}".Trim();
+                if (settings.UseOnline && !_usesOnline) report = $"켜져 있고 인증키가 있는 서비스가 없어 온라인 조회를 하지 않았습니다. {report}".Trim();
                 if (settings.UseAi && !_usesAi) report = $"{report} API 키가 없어 AI 분류를 하지 않았습니다.".Trim();
             }
             if (skipped.Count > 0) report = $"{report} 열지 못한 폴더 {skipped.Count:N0}개를 건너뛰었습니다. {string.Join(" / ", skipped.Take(3))}".Trim();

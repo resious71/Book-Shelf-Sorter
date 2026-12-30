@@ -39,6 +39,9 @@ public sealed record Classification(
 
     public ClassificationMethod Method { get; init; }
 
+    /// <summary>근거로 쓴 온라인 서점의 상품 페이지(R97).</summary>
+    public string? Link { get; init; }
+
     /// <summary>여러 결과 중 하나를 고를 때 쓰는 순서.</summary>
     public (int, int, int, int) Rank =>
         ((int)Source, IsProvisional ? 0 : 1, (int)Confidence, SubGenre is null ? 0 : 1);

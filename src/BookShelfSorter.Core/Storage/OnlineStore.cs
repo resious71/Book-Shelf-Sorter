@@ -11,6 +11,9 @@ public sealed class OnlineStore(string dataDirectory)
     /// <summary>찾은 결과와 찾지 못한 결과를 다시 조회하기까지의 기간. 새로 등록되는 책이 있어 찾지 못한 쪽을 짧게 둔다.</summary>
     public static readonly TimeSpan KeepFound = TimeSpan.FromDays(180), KeepMissing = TimeSpan.FromDays(30);
 
+    /// <summary>예스24 약관은 잠깐 다시 쓰는 것만 허용하므로 찾은 결과도 짧게 둔다(R97).</summary>
+    private static TimeSpan KeepOf(OnlineProvider provider, OnlineAnswer? answer) => answer is { Match: > 0 } && provider != OnlineProvider.Yes24 ? KeepFound : KeepMissing;
+
     private readonly DataFile _data = new(dataDirectory);
 
     /// <summary>한 번의 분류 동안 파일을 열어 둔다. 여러 스레드에서 불러도 된다.</summary>
@@ -44,7 +47,7 @@ public sealed class OnlineStore(string dataDirectory)
                 try
                 {
                     var answer = JsonSerializer.Deserialize<OnlineAnswer>(reader.GetString(1));
-                    var keep = answer is { Match: > 0 } ? KeepFound : KeepMissing;
+                    var keep = KeepOf(provider, answer);
                     return now.Ticks - reader.GetInt64(0) > keep.Ticks ? null : answer;
                 }
                 catch (JsonException)

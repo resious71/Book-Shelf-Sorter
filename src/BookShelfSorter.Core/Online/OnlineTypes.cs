@@ -8,12 +8,13 @@ public enum OnlineProvider
     Data4Library,
     GoogleBooks,
     AppleBooks,
+    Yes24,
 }
 
 /// <param name="DailyLimit">하루 최대 조회 수의 처음 값. 0이면 앱에서 제한하지 않는다.</param>
 public sealed record ProviderInfo(OnlineProvider Id, string Name, string Purpose, string KeyUrl, int DailyLimit, string LimitNote)
 {
-    /// <summary>키 없이 쓰는 서비스는 설정에서 따로 켠다(R74).</summary>
+    /// <summary>키 없이 쓰는 서비스는 처음에 꺼져 있다(R74).</summary>
     public bool NeedsKey { get; init; } = true;
     /// <summary>기본 간격의 몇 배로 천천히 조회할지.</summary>
     public int Pace { get; init; } = 1;
@@ -26,6 +27,8 @@ public sealed record ProviderInfo(OnlineProvider Id, string Name, string Purpose
             "공식 문서에 하루 한도가 없습니다. 키를 받을 때 안내받은 한도가 있으면 적어 주세요."),
         new(OnlineProvider.Data4Library, "도서관 정보나루", "국립중앙도서관에서 장르를 찾지 못한 한국 책을 찾습니다.", "https://www.data4library.kr/apiUtilization", 500,
             "정보나루 마이페이지에 IP를 등록하면 하루 30,000건까지 쓸 수 있습니다. 등록했으면 30000으로 바꿔 주세요."),
+        new(OnlineProvider.Yes24, "예스24", "온라인 서점입니다. 도서관에서 장르를 찾지 못한 한국 책을 찾습니다. 분야를 넓게만 알려 줍니다.", "https://developers.yes24.com", 5000,
+            "키마다 한도가 다를 수 있습니다. 예스24 개발자센터에서 확인한 한도를 적어 주세요."),
         new(OnlineProvider.GoogleBooks, "Google Books", "외국 책을 찾습니다.", "https://console.cloud.google.com/apis/library/books.googleapis.com", 1000,
             "Google Cloud에서 Books API를 사용 설정한 뒤 만든 API 키가 필요합니다. 한도는 Google Cloud의 할당량 화면에서 확인할 수 있습니다."),
         new(OnlineProvider.AppleBooks, "Apple Books (온라인 서점)", "키 없이 무료로 외국 책을 찾습니다. 한국 책은 거의 없어 한글 제목은 보내지 않습니다.",
@@ -62,6 +65,8 @@ public sealed record OnlineBook
     public string? Language { get; init; }
     public string? Series { get; init; }
     public string? SeriesNumber { get; init; }
+    /// <summary>출처로 보여줄 상품 페이지.</summary>
+    public string? Link { get; init; }
 }
 
 public enum ProviderFailure
@@ -118,4 +123,5 @@ public sealed record OnlineAnswer(Confidence Match)
     public bool IsRough { get; init; }
     public string? Conflict { get; init; }
     public SeriesHint? Series { get; init; }
+    public string? Link { get; init; }
 }

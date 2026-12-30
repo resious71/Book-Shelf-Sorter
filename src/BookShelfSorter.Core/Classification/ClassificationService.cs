@@ -127,12 +127,13 @@ public sealed class ClassificationService(CorrectionStore corrections, IReadOnly
         if (before.Source == ClassificationSource.Automatic && before.Genre is not null && before.Genre == after.Genre)
         {
             var basis = $"{before.Basis}, {after.Basis}";
+            var link = after.Link ?? before.Link;
             // 제목으로 추정한 장르를 다른 정보로 확인했으면 더 묻지 않는다.
             if (old.IsTitleGuess && (added.IsGenreSure || !after.IsProvisional)) (before, old) = (before with { IsProvisional = false }, old with { IsTitleGuess = false });
             if (before.SubGenre is not null && (after.SubGenre is null || added.IsRough))
-                return old with { Classification = before with { Confidence = (Confidence)Math.Max((int)before.Confidence, (int)Confidence.Medium), Basis = basis, Method = after.Method } };
-            if (GenreCatalog.IsDetailOf(before.SubGenre, after.SubGenre)) return old with { Classification = before with { Confidence = (Confidence)Math.Max((int)before.Confidence, (int)after.Confidence), Basis = basis, Method = after.Method } };
-            if (before.SubGenre is null && after.SubGenre is not null || GenreCatalog.IsDetailOf(after.SubGenre, before.SubGenre)) return added with { Classification = after with { Basis = basis } };
+                return old with { Classification = before with { Confidence = (Confidence)Math.Max((int)before.Confidence, (int)Confidence.Medium), Basis = basis, Method = after.Method, Link = link } };
+            if (GenreCatalog.IsDetailOf(before.SubGenre, after.SubGenre)) return old with { Classification = before with { Confidence = (Confidence)Math.Max((int)before.Confidence, (int)after.Confidence), Basis = basis, Method = after.Method, Link = link } };
+            if (before.SubGenre is null && after.SubGenre is not null || GenreCatalog.IsDetailOf(after.SubGenre, before.SubGenre)) return added with { Classification = after with { Basis = basis, Link = link } };
         }
         // 제목의 낱말보다 도서관이나 서점이 알려 준 장르를 믿는다.
         if (old.IsTitleGuess && added.IsGenreSure && before.Genre != after.Genre) return added;

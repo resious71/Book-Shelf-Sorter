@@ -130,6 +130,9 @@ public sealed partial class BookRow(ScannedBook book, string source, Action? onI
     /// <summary>1권, 2권, 10권 순서로 정렬하기 위한 값.</summary>
     public decimal VolumeOrder => Result?.Item.Volume is { } volume ? volume.Order : -1;
     public string Basis => Result?.Classification.Basis ?? Reason ?? "";
+    /// <summary>근거로 쓴 온라인 서점의 상품 페이지.</summary>
+    public string? Link => Result?.Classification.Link;
+    public bool HasLink => Link is not null;
     public bool IsClassified => Result is not null;
     public string TargetFolder => Move is null ? Result?.Folder ?? "" : Move.ToFolder ?? Move.Kind switch { MoveKind.Blocked => "(옮기지 않음)", MoveKind.Keep => "(지금 위치 그대로)", MoveKind.Left => "(소스 폴더에 남김)", _ => "" };
     public bool NeedsReview => Result?.NeedsReview == true;

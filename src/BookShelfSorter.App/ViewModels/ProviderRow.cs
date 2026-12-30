@@ -8,7 +8,7 @@ namespace BookShelfSorter.App.ViewModels;
 public sealed partial class ProviderRow(ProviderInfo info, OnlineClient client, string? saved, int limit, bool isEnabled) : KeyRow(saved, (key, ct) => client.CheckKeyAsync(info.Id, key, ct))
 {
     public ProviderInfo Info { get; } = info;
-    /// <summary>키가 필요 없는 서비스를 쓸지 여부.</summary>
+    /// <summary>이 서비스를 쓸지 여부(R96). 꺼도 키는 그대로 둔다.</summary>
     [ObservableProperty] public partial bool IsEnabled { get; set; } = isEnabled;
     [ObservableProperty] public partial string Limit { get; set; } = limit.ToString(CultureInfo.InvariantCulture);
     /// <summary>하루 최대 조회 수. 잘못 적었으면 null.</summary>

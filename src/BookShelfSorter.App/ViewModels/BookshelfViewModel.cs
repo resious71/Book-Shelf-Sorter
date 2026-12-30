@@ -544,7 +544,8 @@ public sealed partial class BookshelfViewModel : ObservableObject
 
     // ── 시리즈로 묶기 (R90) ──
 
-    private bool CanMakeSeries => HasMany && main.Execution?.CanMoveShelved == true;
+    /// <summary>같은 책의 여러 형식만으로는 시리즈가 되지 않는다.</summary>
+    private bool CanMakeSeries => ChosenBooks.DistinctBy(x => x.Main.Key).Count() > 1 && main.Execution?.CanMoveShelved == true;
 
     /// <summary>고른 책을 시리즈 폴더 하나로 옮긴다. 이미 시리즈에 있는 책은 그 시리즈의 모든 권을 함께 묶는다.</summary>
     [RelayCommand(CanExecute = nameof(CanMakeSeries))]
@@ -557,7 +558,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
             .OrderByDescending(x => x.Any(y => y.Series == name)).ThenByDescending(x => x.Count()).FirstOrDefault()?.Key;
         var picker = new GenrePicker();
         picker.Set(main.Settings.Genres, place?.Genre, place?.SubGenre ?? "");
-        var request = new SeriesRequest($"고른 책 {chosen.Count:N0}권을 시리즈로 묶습니다", [.. books.Select(x => x.Title)],
+        var request = new SeriesRequest($"고른 책 {chosen.Count:N0}권을 시리즈로 묶습니다", [.. books.Select(x => x.TitleWithFormat)],
             (books.Count > chosen.Count ? $"같은 시리즈의 다른 권까지 모두 {books.Count:N0}권을 묶습니다. " : "") + "다음 창에서 옮길 위치를 한 번 더 확인합니다.", picker) { Name = name };
         if (!main.AskSeries(request) || !CanMakeSeries) return;
         var (genre, sub) = (picker.Genre!.Name, picker.Path);
@@ -629,7 +630,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         var moving = moves.Select(x => x.File.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         books = [.. books.Where(x => x.Files.Any(y => moving.Contains(y.File.FullPath)))];
         var lines = new List<string> { $"책 {books.Count:N0}권(파일 {moves.Count:N0}개)을 옮깁니다.", "" };
-        lines.AddRange(books.Take(5).Select(x => $"· {x.Title}"));
+        lines.AddRange(books.Take(5).Select(x => $"· {x.TitleWithFormat}"));
         if (books.Count > 5) lines.Add($"외 {books.Count - 5:N0}권");
         var folders = moves.Select(x => x.ToFolder!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         lines.AddRange(["", "옮길 위치", .. folders.Take(3).Select(x => Path.Combine(root, x))]);
@@ -663,7 +664,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         Notice = "";
         var books = ChosenBooks;
         List<ScannedBook> files = [.. books.SelectMany(x => x.Files).Select(x => x.File)];
-        var names = books.Take(5).Select(x => $"· {x.Title} ({x.Formats})").ToList();
+        var names = books.Take(5).Select(x => $"· {x.TitleWithFormat}").ToList();
         if (books.Count > names.Count) names.Add($"외 {books.Count - names.Count:N0}권");
         var text = $"""
             책 {books.Count:N0}권(파일 {files.Count:N0}개, {BookRow.FormatSize(files.Sum(x => x.Size))})을 지웁니다.

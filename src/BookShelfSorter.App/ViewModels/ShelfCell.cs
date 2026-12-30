@@ -55,16 +55,16 @@ public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : Observ
     public string CountText => IsSeries ? $"{Volumes.Count:N0}권" : "";
     /// <summary>화면 읽기 프로그램이 읽는 이름.</summary>
     public string Label => IsSeries ? $"{Title} 시리즈 {CountText}" : Title;
-    public string Hint => IsSeries ? "누르면 모든 권을 봅니다" : Book.Formats;
+    public string Hint => IsSeries ? "누르면 모든 권을 봅니다" : Book.Format;
     public long Size => Volumes.Sum(x => x.Size);
     public string Authors => Book.Main.Authors;
-    /// <summary>표지에 붙이는 형식 표시. 같은 책을 여러 형식으로 갖고 있으면 모두 적는다(R84).</summary>
-    public IReadOnlyList<string> Formats { get; } = [.. volumes.SelectMany(x => x.Files).Select(x => x.Format).Distinct()];
+    /// <summary>표지에 붙이는 형식 표시(R84). 책은 하나이고, 모아 둔 시리즈는 든 책의 형식을 모두 적는다(R95).</summary>
+    public IReadOnlyList<string> Formats { get; } = [.. volumes.Select(x => x.Format).Distinct()];
     /// <summary>시리즈에 속한 책의 표지에 붙이는 말(R91). 단권이면 비어 있다.</summary>
     public string SeriesBadge => Book.Series.Length > 0 ? "Series" : "";
     public IReadOnlyList<string> Badges => Book.Series.Length > 0 ? [.. Formats, SeriesBadge] : Formats;
     public override string ToString() => Label;
-    public string Tip => string.Join(Environment.NewLine, (IsSeries ? [Label, Authors, "누르면 모든 권을 봅니다. Ctrl을 누르고 누르면 시리즈 전체를 고릅니다."] : new[] { Title, Authors, Book.Series, Book.Formats }).Where(x => x.Length > 0));
+    public string Tip => string.Join(Environment.NewLine, (IsSeries ? [Label, Authors, "누르면 모든 권을 봅니다. Ctrl을 누르고 누르면 시리즈 전체를 고릅니다."] : new[] { Title, Authors, Book.Series, Book.Format }).Where(x => x.Length > 0));
     /// <summary>표지가 없는 책을 구분하는 색. 같은 책은 늘 같은 색이다.</summary>
     public string Tone => (Title.Sum(x => x) % 3) switch { 0 => "Source", 1 => "Target", _ => "Series" };
     [ObservableProperty] public partial ImageSource? Cover { get; set; }

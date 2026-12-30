@@ -224,6 +224,161 @@ public sealed class OnlineTests : IDisposable
         Assert.Equal("소설", final[0].Classification.Genre);
     }
 
+    // ── 예스24 (R97) ──
+
+    private static string Yes24(params (string Title, string Author, string Category, string Isbn)[] books) =>
+        $$"""{"success":true,"data":{"items":[{{string.Join(',', books.Select(x =>
+            $$"""{"title":"{{x.Title}}","author":"{{x.Author}}","goodsSortNm":"{{x.Category}}","isbn13":"{{x.Isbn}}","link":"https://www.yes24.com/product/goods/1"}"""))}}]""" + "}}";
+
+    [Theory]
+    [InlineData("국내도서-경제 경영", "경제·경영", null, false)]
+    [InlineData("국내도서-에세이", "에세이·시", "에세이", false)]
+    [InlineData("국내도서-소설/시/희곡", "소설", "한국소설", true)]
+    [InlineData("국내도서-만화/라이트노벨", "만화", null, true)]
+    [InlineData("국내도서-만화/라이트노벨-라이트노벨", "소설", "라이트노벨", false)]
+    [InlineData("국내도서-건강 취미", "취미·실용", null, false)]
+    [InlineData("국내도서-국어 외국어 사전", "외국어·수험", null, false)]
+    [InlineData("국내도서-IT 모바일", "IT", null, false)]
+    [InlineData("컴퓨터/IT", "IT", null, false)]
+    [InlineData("국내도서-자연과학", "과학", null, false)]
+    [InlineData("국내도서-사회 정치", "사회", null, false)]
+    [InlineData("국내도서-어린이", "어린이", null, false)]
+    [InlineData("eBook-만화", "만화", null, false)]
+    [InlineData("eBook-판타지/무협", "소설", "한국소설", false)]
+    [InlineData("국내도서-대학교재", null, null, false)]
+    [InlineData("국내도서", null, null, false)]
+    [InlineData(null, null, null, false)]
+    public void Yes24_category_becomes_our_genre(string? category, string? genre, string? sub, bool isMixed)
+    {
+        var found = Yes24Reader.MapCategory(category, true, new GenreCatalog(GenreCatalog.Default));
+        Assert.Equal((genre, sub, isMixed), (found?.Genre, found?.SubGenre, found?.Conflict is not null));
+    }
+
+    [Theory]
+    [InlineData("유발 하라리 저/조현욱 역/이태수 감수", "유발 하라리", true)]
+    [InlineData("설민석,스토리박스 글/정현희 그림", "설민석|스토리박스", false)]
+    [InlineData("홍길동 글그림", "홍길동", false)]
+    [InlineData("홍길동 글,그림", "홍길동", false)]
+    [InlineData("김하나 등저", "김하나", false)]
+    [InlineData("한강", "한강", false)]
+    [InlineData(null, "", false)]
+    public void Yes24_writers_are_read(string? text, string authors, bool isTranslated)
+    {
+        var found = Yes24Reader.ReadAuthors(text);
+        Assert.Equal((authors, isTranslated), (string.Join('|', found.Authors), found.IsTranslated));
+    }
+
+    [Theory]
+    [InlineData("https://www.yes24.com/product/goods/1", "https://www.yes24.com/product/goods/1")]
+    [InlineData("http://www.yes24.com/Product/Goods/1?a=b", "https://www.yes24.com/Product/Goods/1?a=b")]
+    [InlineData("https://yes24.com.example.org/1", null)]
+    [InlineData("https://notyes24.com/1", null)]
+    [InlineData("https://user@www.yes24.com/1", null)]
+    [InlineData("file:///C:/a.exe", null)]
+    [InlineData("", null)]
+    public void Only_yes24_pages_are_opened(string link, string? expected) => Assert.Equal(expected, Yes24Reader.ReadLink(link));
+
+    [Fact]
+    public async Task Yes24_is_asked_after_the_libraries_with_key_in_header()
+    {
+        _web.Reply = x => x.RequestUri!.Host switch
+        {
+            "apis.yes24.com" => (HttpStatusCode.OK, Yes24(("가가가 이야기", "김철수 저", "국내도서-경제 경영", Isbn))),
+            "data4library.kr" => (HttpStatusCode.OK, """{"response":{"docs":[]}}"""),
+            _ => (HttpStatusCode.OK, """{"TOTAL_COUNT":"0"}"""),
+        };
+        var book = Book("비밀파일명.epub", new BookMetadata { Title = "가가가 이야기", Authors = ["김철수"], Publisher = "비밀출판사" });
+        var found = (await Classify(Stage(OnlineProvider.Yes24, OnlineProvider.Data4Library, OnlineProvider.NationalLibrary), book)).Values.Single().Classification;
+        Assert.Equal(["www.nl.go.kr", "data4library.kr", "apis.yes24.com"], _web.Requests.Select(x => x.RequestUri!.Host));
+        Assert.Equal(("경제·경영", "https://www.yes24.com/product/goods/1"), (found.Genre, found.Link));
+        Assert.Contains("예스24", found.Basis);
+        var sent = _web.Requests[^1];
+        Assert.Equal([Secret], sent.Headers.GetValues("X-Api-Key"));
+        Assert.All(_web.Urls, x => Assert.DoesNotContain("비밀", x));
+        Assert.DoesNotContain(Secret, _web.Urls[^1]);
+        string[] allowed = ["query", "category", "sort", "page", "pageSize"];
+        Assert.All(sent.RequestUri!.Query.TrimStart('?').Split('&'), x => Assert.Contains(x.Split('=')[0], allowed));
+        Assert.EndsWith("query=가가가 이야기 김철수&category=ALL&sort=RELATION&page=1&pageSize=20", _web.Urls[^1]);
+    }
+
+    [Fact]
+    public async Task Yes24_isbn_lookup_and_link_are_reused()
+    {
+        _web.Reply = _ => (HttpStatusCode.OK, Yes24(("가가가 이야기", "김철수 저", "국내도서-역사", Isbn)));
+        var book = Book("a.epub", new BookMetadata { Title = "가가가 이야기", Authors = ["김철수"], Isbn = Isbn });
+        for (var i = 0; i < 2; i++)
+        {
+            var found = (await Classify(Stage(OnlineProvider.Yes24), book)).Values.Single().Classification;
+            Assert.Equal(("역사", "https://www.yes24.com/product/goods/1"), (found.Genre, found.Link));
+        }
+        Assert.Equal($"https://apis.yes24.com/v1/goods/itemDetail?searchType=ISBN13&query={Isbn}", Assert.Single(_web.Urls));
+    }
+
+    [Fact]
+    public async Task Yes24_mixed_category_is_marked_and_keeps_a_known_kind()
+    {
+        _web.Reply = _ => (HttpStatusCode.OK, Yes24(("가가가 이야기", "존 스미스 저/김철수 역", "국내도서-소설/시/희곡", "")));
+        var found = (await Classify(Stage(OnlineProvider.Yes24), Book("a.epub", new BookMetadata { Title = "가가가 이야기", Authors = ["존 스미스"] }))).Values.Single();
+        Assert.Equal(("소설", "외국소설", Confidence.Low), (found.Classification.Genre, found.Classification.SubGenre?.Split('\\')[0], found.Classification.Confidence));
+        Assert.True(found.NeedsReview);
+        Assert.Contains(found.ReviewReasons, x => x.Contains("에세이·시"));
+    }
+
+    [Theory]
+    [InlineData(404, "SEARCH_001", null)]
+    [InlineData(404, "GOODS_001", null)]
+    [InlineData(401, "AUTH_002", ProviderFailure.InvalidKey)]
+    [InlineData(429, "RATE_001", ProviderFailure.TooFast)]
+    [InlineData(502, "UPSTREAM_UNAVAILABLE", ProviderFailure.Temporary)]
+    public async Task Yes24_errors_are_told_apart(int status, string code, ProviderFailure? expected)
+    {
+        _web.Reply = _ => ((HttpStatusCode)status, $$"""{"success":false,"message":"","errorCode":"{{code}}","data":null}""");
+        ProviderFailure? failure = null;
+        try { Assert.Empty(await _client.SearchAsync(OnlineProvider.Yes24, Secret, OnlineQuery.ByIsbn(Isbn), Ct)); }
+        catch (ProviderException e) { failure = e.Failure; }
+        Assert.Equal(expected, failure);
+    }
+
+    [Fact]
+    public async Task Yes24_daily_limit_is_told_apart_from_a_short_one()
+    {
+        _web.Reply = _ => (HttpStatusCode.TooManyRequests, """{"success":false,"message":"일일 호출 한도를 초과했습니다.","errorCode":"RATE_002"}""");
+        Assert.Equal(ProviderFailure.LimitReached, (await Assert.ThrowsAsync<ProviderException>(() => _client.SearchAsync(OnlineProvider.Yes24, Secret, OnlineQuery.ByIsbn(Isbn), Ct))).Failure);
+    }
+
+    [Fact]
+    public void Yes24_results_are_kept_for_a_short_time()
+    {
+        var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        using var session = _store.Open();
+        foreach (var provider in new[] { OnlineProvider.Yes24, OnlineProvider.NationalLibrary }) session.Save(provider, "a", new OnlineAnswer(Confidence.High), now);
+        Assert.NotNull(session.Find(OnlineProvider.Yes24, "a", now.AddDays(29)));
+        Assert.Null(session.Find(OnlineProvider.Yes24, "a", now.AddDays(31)));
+        Assert.NotNull(session.Find(OnlineProvider.NationalLibrary, "a", now.AddDays(31)));
+    }
+
+    // ── 서비스별 켜기·끄기 (R96) ──
+
+    [Fact]
+    public void Services_are_turned_on_and_off_one_by_one()
+    {
+        var keys = new Dictionary<OnlineProvider, string> { [OnlineProvider.NationalLibrary] = "a", [OnlineProvider.Yes24] = "b" };
+        Assert.Equal([OnlineProvider.NationalLibrary, OnlineProvider.Yes24], new AppSettings().UsableKeys(keys).Keys);
+        Assert.Equal([OnlineProvider.NationalLibrary, OnlineProvider.AppleBooks], new AppSettings { UseAppleBooks = true, OnlineOff = [OnlineProvider.Yes24] }.UsableKeys(keys).Keys);
+        Assert.Empty(new AppSettings { OnlineOff = [OnlineProvider.Yes24, OnlineProvider.NationalLibrary] }.UsableKeys(keys));
+    }
+
+    [Fact]
+    public void Old_settings_keep_every_service_on()
+    {
+        var store = new SettingsStore(_temp.At("data"));
+        Directory.CreateDirectory(_temp.At("data"));
+        File.WriteAllText(Path.Combine(_temp.At("data"), "settings.json"), """{"UseOnline":true,"UseAppleBooks":true}""");
+        Assert.All(ProviderInfo.All, x => Assert.True(store.Load().IsOn(x.Id)));
+        store.Save(store.Load() with { OnlineOff = [OnlineProvider.GoogleBooks] });
+        Assert.Equal([OnlineProvider.GoogleBooks], ProviderInfo.All.Where(x => !store.Load().IsOn(x.Id)).Select(x => x.Id));
+    }
+
     // ── 일치 확인 ──
 
     [Theory]

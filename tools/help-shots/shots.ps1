@@ -58,7 +58,7 @@ function Do-Settings{
  Snap 'genre-remove' $w @((In $w Button '장르 삭제'),(Id $w 'GenreNote'))
  Tab $w '분류 규칙';Snap 'rules' $w @((In $w ComboBox '규칙 종류'),(In $w Edit '저자나 키워드'),(In $w ComboBox '규칙의 장르'),(In $w Button '규칙 추가'),(In $w List '규칙 목록'))
  Tab $w '일반';Snap 'general' $w
- Tab $w '온라인 조회';Snap 'online' $w @((In $w Button '온라인 도서 정보 사용'))
+ Tab $w '온라인 조회';Snap 'online' $w @((In $w Button '온라인 도서 정보 사용'),(In $w Button '국립중앙도서관 사용'),(In $w Button '국립중앙도서관 키 신청'))
  Tab $w 'AI';Snap 'ai' $w @((In $w Button 'AI 분류 사용'),(In $w Button 'Claude API 키 만들기'),(In $w Edit 'Claude API 키'),(In $w ComboBox 'AI 모델'),(In $w Edit '한 달 사용 한도'))
  Tab $w '폴더 감시';Snap 'watch' $w @((In $w Button '소스 폴더 감시'),(In $w Button '저장'))
  Tab $w '백업·복원';Snap 'backup' $w @((In $w Button '백업 저장'),(In $w Button '백업 불러오기'))
@@ -84,9 +84,9 @@ function Do-Run{
  (In $root CheckBox '빠진 권만 보기').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle();Type-In $root '통계 책 검색' '셜록';Start-Sleep -Milliseconds 600;Snap 'stats-search' $root @((In $root Edit '통계 책 검색'),(In $root DataGrid '통계 책 목록'),(B '통계를 CSV로 내보내기'))
 }
 function Do-Shelf{
- Tab $root '책장';$t=[Diagnostics.Stopwatch]::StartNew();while(-not (In $root Button '삼국지 시리즈 5권') -and $t.Elapsed.TotalSeconds -lt 20){Start-Sleep -Milliseconds 300};Start-Sleep 2
- Snap 'shelf' $root @((B '책장 폴더 고르기'),(In $root List '장르 탭'),(In $root Tree '책장 폴더'),(In $root Edit '책장 검색'),(B '삼국지 시리즈 5권'))
- Press $root '삼국지 시리즈 5권';Start-Sleep 1;Snap 'shelf-stack' $root @((B '상위 폴더'),(B '삼국지 1권'))
+ Tab $root '책장';$t=[Diagnostics.Stopwatch]::StartNew();while(-not (In $root Button '삼국지 시리즈 6권') -and $t.Elapsed.TotalSeconds -lt 20){Start-Sleep -Milliseconds 300};Start-Sleep 2
+ Snap 'shelf' $root @((B '책장 폴더 고르기'),(In $root List '장르 탭'),(In $root Tree '책장 폴더'),(In $root Edit '책장 검색'),(B '삼국지 시리즈 6권'))
+ Press $root '삼국지 시리즈 6권';Start-Sleep 1;Snap 'shelf-stack' $root @((B '상위 폴더'),(B '삼국지 1권'))
  Press $root '삼국지 1권';Combo $root '옮길 장르' '만화';Combo $root '옮길 서브 장르' '교양·역사만화'
  Snap 'shelf-move' $root @((B '삼국지 1권'),@((In $root ComboBox '옮길 장르'),(In $root ComboBox '옮길 서브 장르'),(In $root ComboBox '옮길 세부 장르')),(B '이 분류로 이동'))
  Open $root '이 분류로 이동';$c=Win '고른 책을 옮길까요?';Snap 'shelf-move-confirm' $c @((In $c Button '이동'));Press $c '취소'

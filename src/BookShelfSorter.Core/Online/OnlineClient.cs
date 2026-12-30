@@ -55,6 +55,7 @@ public sealed class OnlineClient : IDisposable
             {
                 OnlineProvider.NationalLibrary => ReadNationalLibrary(status, json.RootElement),
                 OnlineProvider.Data4Library => ReadData4Library(status, json.RootElement),
+                OnlineProvider.Yes24 => ReadYes24(status, json.RootElement),
                 OnlineProvider.AppleBooks => ReadApple(status, json.RootElement, query.Isbn),
                 _ => ReadGoogle(status, json.RootElement),
             };
@@ -78,6 +79,11 @@ public sealed class OnlineClient : IDisposable
             case OnlineProvider.Data4Library:
                 return Get("https://data4library.kr/api/srchBooks",
                     ("authKey", key), ("title", query.Title), ("author", query.Author), ("pageNo", "1"), ("pageSize", $"{MaxResults}"), ("format", "json"));
+            case OnlineProvider.Yes24:
+                var yes24 = isbn is not null ? Get("https://apis.yes24.com/v1/goods/itemDetail", ("searchType", "ISBN13"), ("query", isbn))
+                    : Get("https://apis.yes24.com/v1/goods/itemList", ("query", $"{query.Title} {query.Author}".Trim()), ("category", "ALL"), ("sort", "RELATION"), ("page", "1"), ("pageSize", $"{MaxResults}"));
+                yes24.Headers.TryAddWithoutValidation("X-Api-Key", key);
+                return yes24;
             // 키를 보내지 않는다. 무료로 검색할 수 있는 온라인 서점이다(R74).
             case OnlineProvider.AppleBooks when isbn is not null:
                 return Get("https://itunes.apple.com/lookup", ("isbn", isbn), ("country", "US"), ("entity", "ebook"));
@@ -175,6 +181,31 @@ public sealed class OnlineClient : IDisposable
         {
             Title = Text(x, "trackName")!, Authors = Text(x, "artistName")?.Split([',', '&'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [],
             Isbns = isbn is null ? [] : [isbn], Categories = [.. Strings(x, "genres").Where(g => g != "Books")],
+        })];
+    }
+
+    // ── 예스24: 찾지 못하면 404와 오류 코드가 온다 ──
+
+    private static IReadOnlyList<OnlineBook> ReadYes24(HttpStatusCode status, JsonElement root)
+    {
+        const OnlineProvider provider = OnlineProvider.Yes24;
+        if (Text(root, "errorCode") is { } code && (code.StartsWith("SEARCH_00", StringComparison.Ordinal) || code.StartsWith("GOODS_00", StringComparison.Ordinal))) return [];
+        // 초당 한도도 429로 오므로, 하루 한도인지는 문구로 구분한다.
+        if (status == HttpStatusCode.TooManyRequests && Text(root, "message") is { } message && (message.Contains("일일", StringComparison.Ordinal) || message.Contains("하루", StringComparison.Ordinal) || message.Contains("1일", StringComparison.Ordinal)))
+            throw new ProviderException(provider, ProviderFailure.LimitReached);
+        if (Text(root, "errorCode")?.StartsWith("AUTH_", StringComparison.Ordinal) == true) throw new ProviderException(provider, ProviderFailure.InvalidKey);
+        CheckStatus(provider, status);
+        if (!root.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+            throw new ProviderException(provider, ProviderFailure.Temporary);
+        return [.. items.EnumerateArray().Where(x => Text(x, "title") is not null).Select(x =>
+        {
+            var (authors, isTranslated) = Yes24Reader.ReadAuthors(Text(x, "author"));
+            var category = Text(x, "goodsSortNm");
+            return new OnlineBook
+            {
+                Title = Text(x, "title")!, Authors = authors, Isbns = [.. new[] { Text(x, "isbn13"), Text(x, "isbn10") }.OfType<string>()], Categories = category is null ? [] : [category],
+                Language = isTranslated || category?.StartsWith("외국도서", StringComparison.Ordinal) == true ? null : "ko", Link = Yes24Reader.ReadLink(Text(x, "link")),
+            };
         })];
     }
 

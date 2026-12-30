@@ -18,7 +18,7 @@ public sealed class OnlineAccess(string dataDirectory)
         보내는 정보: 책의 ISBN, 제목, 저자
         보내지 않는 정보: 책 본문, 파일, 파일 위치
 
-        받는 곳: 인증키를 입력한 서비스(국립중앙도서관, 도서관 정보나루, Google Books). 설정에서 켜면 온라인 서점 Apple Books에도 외국 책을 묻습니다. 내 인증키도 해당 서비스에 함께 보냅니다. 인터넷에 연결하므로 IP 주소는 서비스에 알려집니다.
+        받는 곳: 설정에서 켜 두고 인증키를 입력한 서비스(국립중앙도서관, 도서관 정보나루, 예스24, Google Books). Apple Books를 켜면 외국 책을 Apple에도 묻습니다. 내 인증키도 해당 서비스에 함께 보냅니다. 인터넷에 연결하므로 IP 주소는 서비스에 알려집니다.
 
         파일에 제목이 없으면 파일명에서 읽은 제목과 저자를 보냅니다. 스캔한 PDF는 앞쪽 몇 쪽을 이 PC 안에서 읽어, 찾은 제목이나 ISBN만 보냅니다. 전체 시뮬레이션과 실제 작업의 분류에 사용하며, 설정의 [온라인 조회]에서 언제든지 끌 수 있습니다.
         """;
@@ -32,9 +32,7 @@ public sealed class OnlineAccess(string dataDirectory)
     /// <summary>물어볼 수 있는 서비스가 하나라도 있는지 여부.</summary>
     public bool CanAsk(AppSettings settings) => LoadUsable(settings).Count > 0;
 
-    /// <summary>키를 입력한 서비스와, 설정에서 켠 키 없는 서비스(R74).</summary>
-    private IReadOnlyDictionary<OnlineProvider, string> LoadUsable(AppSettings settings) =>
-        settings.UseAppleBooks ? new Dictionary<OnlineProvider, string>(LoadKeys()) { [OnlineProvider.AppleBooks] = "" } : LoadKeys();
+    private IReadOnlyDictionary<OnlineProvider, string> LoadUsable(AppSettings settings) => settings.UsableKeys(LoadKeys());
 
     public IReadOnlyDictionary<OnlineProvider, string> LoadKeys()
     {

@@ -50,7 +50,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings = settings;
         UseOnline = settings.UseOnline;
         var keys = online.LoadKeys();
-        Providers = [.. ProviderInfo.All.Select(x => new ProviderRow(x, online.Client, keys.GetValueOrDefault(x.Id), settings.OnlineLimits.TryGetValue(x.Id, out var limit) ? limit : x.DailyLimit, !x.NeedsKey && settings.UseAppleBooks))];
+        Providers = [.. ProviderInfo.All.Select(x => new ProviderRow(x, online.Client, keys.GetValueOrDefault(x.Id), settings.OnlineLimits.TryGetValue(x.Id, out var limit) ? limit : x.DailyLimit, settings.IsOn(x.Id)))];
         IncludeSubfolders = settings.IncludeSubfolders;
         KeepAwake = settings.KeepAwake;
         NotifyWhenDone = settings.NotifyWhenDone;
@@ -407,6 +407,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         WatchSource = WatchSource,
         UseOnline = UseOnline,
         UseAppleBooks = Providers.Any(x => !x.Info.NeedsKey && x.IsEnabled),
+        OnlineOff = [.. Providers.Where(x => x.Info.NeedsKey && !x.IsEnabled).Select(x => x.Info.Id)],
         UseAi = UseAi,
         AiModel = AiModelChoice.Id,
         AiMonthlyLimit = AiLimitValue ?? _settings.AiMonthlyLimit,

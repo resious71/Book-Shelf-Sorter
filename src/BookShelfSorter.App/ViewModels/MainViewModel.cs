@@ -178,7 +178,7 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task<string?> PrepareOnlineAsync()
     {
         // 온라인 키가 없어도 AI를 켜 두었으면 AI만으로 진행한다.
-        if (!Online.CanAsk(Settings)) return CanUseAi ? null : "온라인 조회에 쓸 인증키가 없습니다. 설정의 [온라인 조회]에서 입력하거나, [빠른]을 골라 주세요.";
+        if (!Online.CanAsk(Settings)) return CanUseAi ? null : "조회할 수 있는 온라인 서비스가 없습니다. 설정의 [온라인 조회]에서 서비스를 켜고 인증키를 입력하거나, [빠른]을 골라 주세요.";
         if (Settings.UseOnline) return null;
         if (!await Confirm(OnlineAccess.ConsentTitle, OnlineAccess.ConsentText, "동의하고 사용", "취소")) return "";
         SaveSettings(Settings with { UseOnline = true });

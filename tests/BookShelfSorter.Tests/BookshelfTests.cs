@@ -42,9 +42,8 @@ public sealed class BookshelfTests : IDisposable
         var books = await Read();
 
         Assert.Equal(before, Directory.GetFileSystemEntries(_temp.At("books"), "*", SearchOption.AllDirectories));
-        Assert.Equal([("소설", 2), ("IT", 1), ("미분류", 2), ("중복", 1)], Bookshelf.Genres(books));
-        Assert.Equal(["용의 숲 1", "용의 숲 2"], books.Take(2).Select(x => x.Title));
-        Assert.Equal(2, books[0].Files.Count); // EPUB과 PDF는 한 권이다.
+        Assert.Equal([("소설", 3), ("IT", 1), ("미분류", 2), ("중복", 1)], Bookshelf.Genres(books));
+        Assert.Equal(["용의 숲 1 (EPUB)", "용의 숲 1 (PDF)", "용의 숲 2 (EPUB)"], books.Take(3).Select(x => x.TitleWithFormat));
         var guess = Assert.Single(books, x => x.IsGuess);
         Assert.Equal(("IT", Path.Combine("받은 책", "새 폴더")), (guess.Genre, guess.Folder));
         Assert.Equal("", books.Single(x => x.Title == "바로 아래").Folder);
@@ -68,6 +67,31 @@ public sealed class BookshelfTests : IDisposable
         var novel = Assert.Single(tree.Children);
         Assert.Equal(("소설", 2), (novel.Name, novel.Books));
         Assert.Equal((@"소설\추리", 0), novel.Children.Where(x => x.Name == "추리").Select(x => (x.Path, x.Books)).Single()); // 고른 폴더는 찾은 책이 없어도 남는다.
+    }
+
+    [Fact]
+    public async Task Each_format_of_a_book_has_its_own_place()
+    {
+        Book("books/소설/판타지/기타/빛의 문.epub", "빛의 문");
+        _temp.Write("books/소설/판타지/기타/빛의 문.pdf", SampleBooks.Pdf(60));
+        Book("books/받은 책/코드 읽기.epub", "코드 읽기", "Computers");
+        _temp.Write("books/받은 책/코드_읽기.pdf", SampleBooks.Pdf(60));
+        var (before, all) = (Files(), await Read());
+
+        // 책마다 형식은 하나이고, 정보가 없는 PDF도 EPUB과 같은 자리에 같은 제목으로 꽂힌다.
+        Assert.Equal(["빛의 문 (EPUB)", "빛의 문 (PDF)", "코드 읽기 (EPUB)", "코드 읽기 (PDF)"], all.Select(x => x.TitleWithFormat));
+        Assert.All(all, x => Assert.Single(x.Files));
+        Assert.Equal([("소설", 2), ("IT", 2)], Bookshelf.Genres(all));
+        Assert.Equal(["빛의 문 (PDF)"], all.Where(x => x.Search.Matches("빛의 pdf")).Select(x => x.TitleWithFormat));
+
+        // 하나만 골라 옮기면 다른 형식은 그대로 있다.
+        var pdf = ShelfMove.WithSeries([.. all.Where(x => x is { Title: "빛의 문", Format: "PDF" })], all);
+        var job = Runner().Run(Runner().Create(Move(pdf, "소설", "SF"), false, true), new RunControl(), null);
+        Assert.Equal(1, job.Done);
+        Assert.Contains("소설/SF/기타/빛의 문.pdf", Files());
+        Assert.Contains("소설/판타지/기타/빛의 문.epub", Files());
+        Assert.Equal(1, Runner().Undo(job.Id, new RunControl(), null).Undone);
+        Assert.Equal(before, Files());
     }
 
     // ── 끌어다 놓을 곳 (R92) ──
@@ -154,7 +178,7 @@ public sealed class BookshelfTests : IDisposable
         var (before, all) = (Files(), await Read());
 
         var moving = ShelfMove.WithSeries([all.Single(x => x.Title == "용의 숲 1")], all);
-        Assert.Equal(["용의 숲 1", "용의 숲 2"], moving.Select(x => x.Title));
+        Assert.Equal(["용의 숲 1 (EPUB)", "용의 숲 2 (EPUB)", "용의 숲 2 (PDF)"], moving.Select(x => x.TitleWithFormat));
         var plan = Move(moving, "만화", @"소년·액션\배틀·모험");
         Assert.Equal(before, Files()); // 계획만으로는 옮기지 않는다.
 
@@ -270,6 +294,12 @@ public sealed class BookshelfTests : IDisposable
         // 시리즈의 폴더를 고르면 모든 권을 보여준다.
         var folder = @"소설\판타지\기타\용의 숲";
         Assert.Equal(["소설 용의 숲 1 1", "소설 용의 숲 2 1", "소설 용의 숲 3 1"], Tiles([.. all.Where(x => x.IsIn(folder))], folder));
+        // 형식만 다른 한 권은 모으지 않는다. 검색에서 한 권만 찾았을 때도 같다.
+        _temp.Write("books/소설/판타지/기타/혼자/혼자 1.pdf", SampleBooks.Pdf(60));
+        _temp.Write("books/소설/판타지/기타/용의 숲/용의 숲 2.pdf", SampleBooks.Pdf(60));
+        all = await Read();
+        Assert.Equal(["만화 용의 숲 1 2", "소설 다른 책 1", "소설 용의 숲 1 4", "소설 혼자 1 1", "소설 혼자 1 1"], Tiles(all, ""));
+        Assert.Equal(["소설 용의 숲 2 1", "소설 용의 숲 2 1"], Tiles([.. all.Where(x => x is { Genre: "소설", Title: "용의 숲 2" })], ""));
         // 한 칸에 모은 책과 함께 옮기는 책이 같다.
         foreach (var stack in Bookshelf.Stack(all, "").Where(x => x.Count > 1)) Assert.Equal(stack, ShelfMove.WithSeries([stack[0]], all));
     }
