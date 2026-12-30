@@ -8,6 +8,7 @@
     <views:TrueIfPresent x:Key="TrueIfPresent" />
     <views:VisibleIfPresent x:Key="VisibleIfPresent" />
     <views:Not x:Key="Not" />
+    <views:VisibleIfAny x:Key="VisibleIfAny" />
 
     <!-- 글자 -->
     <Style x:Key="Hint" TargetType="TextBlock">

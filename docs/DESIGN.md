@@ -1,7 +1,7 @@
 # Book Shelf Sorter 설계안
 
 - 상태: **승인됨** (2026-12-25, D1~D4 모두 추천안대로)
-- 기준: [REQUIREMENTS.md](REQUIREMENTS.md) R1~R91, [GENRES.md](GENRES.md)
+- 기준: [REQUIREMENTS.md](REQUIREMENTS.md) R1~R103, [GENRES.md](GENRES.md)
 - 외부 서비스와 가격은 2026-12-25에 확인했다. "추정"으로 표시한 값은 측정하거나 공식 확인한 값이 아니다.
 
 ## 1. 결정 사항
@@ -44,6 +44,7 @@
 | TXT 인코딩 | UTF.Unknown 2.8.0 | MPL-1.1 |
 | 데이터 저장 | Microsoft.Data.Sqlite 10.x | MIT |
 | 화면 구조, 디자인, 차트 | CommunityToolkit.Mvvm 8.4.2, WPF-UI 4.3.0, LiveCharts2 2.2.0 | MIT |
+| 독서대의 책 화면(R98) | Microsoft.Web.WebView2 1.0.4443.33. 엔진은 Windows의 WebView2 런타임 | BSD 형식(Microsoft) |
 | 알림 영역과 알림 | H.NotifyIcon.Wpf 2.4.1 | MIT |
 | CSV | CsvHelper 34.1.0 | MS-PL / Apache-2.0 |
 | AI | Anthropic 13.25.0 (공식 C# SDK) | Apache-2.0 |
@@ -183,6 +184,7 @@ BookShelfSorter.sln
 | Storage | SQLite, 설정, 키 암호화, 백업 |
 | Library | 서재 현황, 검색, 통계 |
 | Watching | 폴더 감시 |
+| Reading | 책 펼치기(EPUB, PDF, 만화, TXT, FB2), 읽던 곳, 표시, 이력 |
 
 ```
 스캔 → 분류 → 시리즈 → 이동 계획 ─┬→ 시뮬레이션 화면 (읽기만)
@@ -200,7 +202,8 @@ BookShelfSorter.sln
 | 파일 | 내용 |
 |---|---|
 | `settings.json` | 폴더, 옵션, 장르 목록, 규칙 |
-| `data.sqlite` | 책 정보, 직접 수정한 분류, 시뮬레이션 결과, 작업 기록, 조회 결과, 서재 현황 |
+| `data.sqlite` | 책 정보, 직접 수정한 분류, 시뮬레이션 결과, 작업 기록, 조회 결과, 서재 현황, 독서 기록(`reading_*`) |
+| `WebView\` | 독서대의 화면 엔진(WebView2)이 쓰는 폴더. 사생활 보호 모드로 열어 책 내용은 남기지 않는다 |
 | `keys.dat` | Windows 계정으로 암호화한 API 키(DPAPI). 다른 PC로 복사해도 열리지 않음 |
 
 직접 수정한 분류는 파일 내용의 해시로 연결해, 책을 옮겨도 유지한다.
@@ -228,7 +231,7 @@ BookShelfSorter.sln
 
 ```
 ┌ Book Shelf Sorter ───────────────────────────────── [설정] ┐
-│ [ 실제 작업 ]  [ 시뮬레이션 ]  [ 통계 ]  [ 책장 ] [도움말] │
+│ [실제 작업] [시뮬레이션] [통계] [책장] [독서대] [도움말]   │
 ├────────────────────────────────────────────────────────────┤
 │                      (선택한 탭의 내용)                    │
 ├────────────────────────────────────────────────────────────┤
@@ -281,6 +284,24 @@ BookShelfSorter.sln
 │ (막대나 줄을 누르면 오른쪽에 책)    ││ 표지·정보      [열기] [폴더]  │
 └─────────────────────────────────────┘└───────────────────────────────┘
 ```
+
+### 독서대 탭 (R98~R103)
+
+```
+ 읽는 중 4권 · 다 읽은 책 2권 · 이번 달에 3시간 ...
+ 읽는 중  [표지 제목 27% ▓▓░░░ 이어 읽기] [표지 ...]
+ 읽은 이력                         [열기] [처음부터] [다 읽음] [기록 지우기]
+ 제목 │ 저자 │ 형식 │ 상태 │ 진행 │ 시작한 날 │ ...      ┌ 날짜별 기록 ┐
+ ── 책을 펼치면 ──
+ [← 독서대] 제목        [목차][표시][찾기][보기][-][+][책갈피][소리][다른 앱][전체 화면]
+ ┌ 책 화면(WebView2) ────────────────────────────┐┌ 옆 판(고른 것만) ┐
+ [<] ──●───────────────────────────  이 장 3 / 13쪽  12% [>]
+```
+
+- 책 화면은 `Assets/Reader`의 HTML·CSS·JS다. 책 한 장을 iframe에 넣고 CSS 다단으로 쪽을 나눈다. 넘김 효과는 앞뒤 쪽 종이를 3D로 돌린다.
+- WebView2는 WPF 요소보다 위에 그려지므로 단추와 판은 둘레에 두고, 책 위에 뜨는 것(형광펜 단추, 메모, 알림)은 HTML로 그린다.
+- 모든 요청은 앱이 직접 답한다(`https://bookshelf.invalid`). 책의 스크립트는 HTML에서 빼고, iframe의 sandbox와 CSP로 한 번 더 막는다. 인터넷 주소는 이름을 찾지 못하게 해(`--host-resolver-rules`) 연결되지 않는다. 책 안의 링크는 물어본 뒤 기본 브라우저로 연다.
+- 읽던 곳은 장 안의 글자 위치로 저장해, 글자 크기나 창 크기를 바꿔도 같은 글로 돌아온다. 옮긴 책은 크기와 수정 시각으로 찾는다.
 
 ### 설정 창
 
@@ -368,6 +389,11 @@ winget install Microsoft.DotNet.SDK.10
 | R95 | Library(`Bookshelf`) | 책장 | 완료 후 추가 |
 | R96 | Storage(`AppSettings.OnlineOff`) | 설정 | 완료 후 추가 |
 | R97 | Online(`Yes24Reader`) | 설정, 책 정보 | 완료 후 추가 |
+| R98 | Reading(`BookContent`) | 독서대, 책장 | 완료 후 추가 |
+| R99 | Reading(`ReaderSettings`, `ReadingStore`) | 독서대(`Assets/Reader`) | 완료 후 추가 |
+| R100 | - | 독서대(`reader.js`의 `turn`) | 완료 후 추가 |
+| R101, R102 | Reading(`ReadingStore`) | 독서대 | 완료 후 추가 |
+| R103 | Reading(`ReadingStore`, `ChapterHtml`) | 독서대(`ReadingDeskView`) | 완료 후 추가 |
 
 ## 12. 남은 위험
 
@@ -377,4 +403,5 @@ winget install Microsoft.DotNet.SDK.10
 | 도서 서비스의 한도와 저장 조건을 확인하지 못함 | 키 신청 때 확인하고 6번 시작 전에 이 문서에 기록 |
 | 도서 서비스가 또 종료될 수 있음 | 서비스별로 분리해 하나가 멈춰도 나머지로 동작 |
 | KFX, LIT, DJVU의 정보를 읽지 못함 | 파일명으로 분류하고 근거에 표시 |
+| 독서대에 필요한 WebView2 런타임이 없는 PC(오래된 Windows 10) | 설치하라고 알리고 기본 프로그램으로 열 수 있게 함. 나머지 기능은 그대로 동작 |
 | 실행 파일 크기와 Windows 보안 경고 | 2번에서 크기 측정, 11번 사용 설명서에 안내 |

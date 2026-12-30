@@ -87,7 +87,7 @@ internal static partial class EpubReader
     }
 
     /// <summary>글꼴만 암호화한 책은 읽을 수 있으므로 보호된 책으로 보지 않는다.</summary>
-    private static string? FindProtection(ZipArchive zip)
+    internal static string? FindProtection(ZipArchive zip)
     {
         if (Find(zip, "META-INF/rights.xml") is not null || Find(zip, "META-INF/license.lcpl") is not null) return "DRM이 있는 책";
         if (Find(zip, "META-INF/encryption.xml") is not { } entry) return null;

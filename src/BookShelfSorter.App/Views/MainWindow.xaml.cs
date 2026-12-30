@@ -35,6 +35,10 @@ public partial class MainWindow : FluentWindow
             {
                 if (e.PropertyName == nameof(MainViewModel.WatchText)) UpdateTray();
             };
+            Model.Desk.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ReadingDeskViewModel.IsFullScreen)) ShowFullScreen(Model.Desk.IsFullScreen);
+            };
             Model.UpdateWatcher();
             UpdateTray();
             Model.Execution.Confirm = ConfirmAsync;
@@ -53,6 +57,27 @@ public partial class MainWindow : FluentWindow
     {
         var window = new SettingsWindow(Model, showGenres) { Owner = this };
         if (window.ShowDialog() == true) await Model.ApplySettingsAsync(window.Model.Result, window.Model.Rename);
+    }
+
+    private WindowState _stateBefore;
+
+    /// <summary>독서대만 남기고 화면을 가득 채운다(R99).</summary>
+    private void ShowFullScreen(bool isFull)
+    {
+        foreach (var part in (UIElement[])[Caption, Corner, StatusBar, .. Tabs.Items.OfType<TabItem>()]) part.Visibility = isFull ? Visibility.Collapsed : Visibility.Visible;
+        Body.Margin = isFull ? new Thickness(0, -14, 0, 0) : new Thickness(24, 0, 24, 14);
+        if (isFull)
+        {
+            _stateBefore = WindowState;
+            WindowState = WindowState.Normal; // 이미 최대화한 창은 작업 표시줄을 가리지 않으므로 다시 키운다.
+            ResizeMode = ResizeMode.NoResize;
+            WindowState = WindowState.Maximized;
+        }
+        else
+        {
+            ResizeMode = ResizeMode.CanResize;
+            WindowState = _stateBefore;
+        }
     }
 
     private void OnFolderSelected(object sender, RoutedPropertyChangedEventArgs<object> e)

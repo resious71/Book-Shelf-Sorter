@@ -11,9 +11,9 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ui:TitleBar Title="Book Shelf Sorter" />
+        <ui:TitleBar x:Name="Caption" Title="Book Shelf Sorter" />
 
-        <Grid Grid.Row="1" Margin="24,0,24,14">
+        <Grid x:Name="Body" Grid.Row="1" Margin="24,0,24,14">
             <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" Style="{StaticResource Pages}">
                 <TabItem Header="실제 작업" Tag="{x:Static ui:SymbolRegular.FolderArrowRight24}">
                     <Grid>
@@ -291,18 +291,21 @@
                 <TabItem Header="책장" Tag="{x:Static ui:SymbolRegular.Library24}">
                     <views:BookshelfView DataContext="{Binding Bookshelf}" />
                 </TabItem>
+                <TabItem Header="독서대" Tag="{x:Static ui:SymbolRegular.BookOpen24}">
+                    <views:ReadingDeskView DataContext="{Binding Desk}" />
+                </TabItem>
                 <TabItem Header="도움말" Tag="{x:Static ui:SymbolRegular.QuestionCircle24}">
                     <views:HelpView />
                 </TabItem>
             </TabControl>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <StackPanel x:Name="Corner" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <TextBlock Text="{Binding Version, Mode=OneTime}" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="12.5" Opacity="0.75" ToolTip="앱 버전" AutomationProperties.AutomationId="AppVersion" />
                 <ui:Button Content="장르 관리" Icon="{ui:SymbolIcon Tag24}" Appearance="Transparent" Click="OnGenres" ToolTip="장르와 서브 장르, 세부 장르를 추가하거나 지우고, 이름과 순서를 바꿉니다." AutomationProperties.Name="장르 관리" />
                 <ui:Button Content="설정" Icon="{ui:SymbolIcon Settings24}" Appearance="Transparent" Margin="6,0,0,0" Click="OnSettings" AutomationProperties.Name="설정" />
             </StackPanel>
         </Grid>
 
-        <Border Grid.Row="2" Padding="26,7" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+        <Border x:Name="StatusBar" Grid.Row="2" Padding="26,7" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
             <DockPanel TextElement.FontSize="12.5">
             <TextBlock DockPanel.Dock="Right" Text="{Binding WatchText}" MaxWidth="420" TextTrimming="CharacterEllipsis" Margin="16,0,0,0" Opacity="0.8" AutomationProperties.AutomationId="WatchText" />
             <DockPanel DataContext="{Binding ActiveJob}">

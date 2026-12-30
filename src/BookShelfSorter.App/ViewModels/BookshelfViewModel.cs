@@ -7,6 +7,7 @@ using BookShelfSorter.Core.Library;
 using BookShelfSorter.Core.Models;
 using BookShelfSorter.Core.Planning;
 using BookShelfSorter.Core.Progress;
+using BookShelfSorter.Core.Reading;
 using BookShelfSorter.Core.Series;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -680,14 +681,20 @@ public sealed partial class BookshelfViewModel : ObservableObject
         await main.Work.ShowRemovedAsync(results);
     }
 
+    /// <summary>독서대에서 연다(R98). 독서대가 읽지 못하는 형식은 기본 프로그램으로 연다.</summary>
     [RelayCommand]
-    private void OpenFile(ShelfCell? cell)
+    private async Task OpenFileAsync(ShelfCell? cell)
     {
         Message = "";
         if ((cell ?? Selected) is not { } book) return;
+        var path = book.Book.Main.File.FullPath;
         if (book.IsSeries) OpenSeries(book);
-        else Message = BookOpener.OpenFile(book.Book.Main.File.FullPath);
+        else if (!BookContent.CanRead(path) || !File.Exists(path)) Message = BookOpener.OpenFile(path);
+        else await main.Desk.OpenAsync(path, book.Book.Title, book.Authors);
     }
+
+    [RelayCommand]
+    private void OpenOutside() => Message = Selected is { } book ? BookOpener.OpenFile(book.Book.Main.File.FullPath) : "";
 
     [RelayCommand]
     private void OpenFolder() => Message = Selected is { } book ? BookOpener.OpenFolder(book.Book.Main.File.FullPath) : "";

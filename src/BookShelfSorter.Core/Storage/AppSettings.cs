@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using BookShelfSorter.Core.Classification;
 using BookShelfSorter.Core.Online;
+using BookShelfSorter.Core.Reading;
 
 namespace BookShelfSorter.Core.Storage;
 
@@ -35,6 +36,8 @@ public sealed record AppSettings
     public IReadOnlyList<OnlineProvider> OnlineOff { get; init; } = [];
     /// <summary>책장 탭에서 마지막으로 연 폴더(R75). 비어 있으면 대상 폴더를 보여준다.</summary>
     public string ShelfFolder { get; init; } = "";
+    /// <summary>독서대의 보기 설정(R99).</summary>
+    public ReaderSettings Reader { get; init; } = new();
     /// <summary>서비스별 하루 최대 조회 수. 적지 않은 서비스는 처음 값을 쓰고, 0이면 제한하지 않는다.</summary>
     public IReadOnlyDictionary<OnlineProvider, int> OnlineLimits { get; init; } = new Dictionary<OnlineProvider, int>();
     /// <summary>남은 책을 AI로 분류한다. 켜기 전에 보내는 정보를 안내하고 동의를 받는다(R8, R9).</summary>
@@ -100,6 +103,7 @@ public sealed class SettingsStore(string dataDirectory)
                 RecentTargets = loaded.RecentTargets ?? [],
                 ExcludedFolders = loaded.ExcludedFolders ?? [],
                 OnlineOff = loaded.OnlineOff ?? [],
+                Reader = loaded.Reader ?? new(),
                 OnlineLimits = loaded.OnlineLimits ?? new Dictionary<OnlineProvider, int>(),
                 Genres = loaded.Genres is { Count: > 0 } saved ? Upgrade(saved, isOld, isCoarse) : GenreCatalog.Default,
                 GenreLevels = 3,

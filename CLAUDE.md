@@ -4,7 +4,7 @@
 
 ## 기준 문서
 
-- `docs/REQUIREMENTS.md`: 요구사항 R1~R97. 최종 기준이다.
+- `docs/REQUIREMENTS.md`: 요구사항 R1~R103. 최종 기준이다.
 - `docs/GENRES.md`: 기본 장르 목록.
 - `docs/DESIGN.md`: 기술과 화면 설계(2026-12-25 승인). 이를 따르고, 바꿔야 하면 먼저 사용자에게 확인한다.
 - `docs/PROGRESS.md`: 단계별 진행 상태와 다음 단계에 넘길 내용.

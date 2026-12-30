@@ -42,6 +42,16 @@ internal sealed class DataFile
             root TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL, status INTEGER NOT NULL, reason TEXT,
             metadata TEXT NOT NULL, PRIMARY KEY(root, path)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS library_checks(root TEXT PRIMARY KEY, saved INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS reading_books(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL, title TEXT NOT NULL, authors TEXT NOT NULL,
+            place TEXT NOT NULL DEFAULT '', progress REAL NOT NULL DEFAULT 0, started INTEGER NOT NULL, last INTEGER NOT NULL, finished INTEGER,
+            reading INTEGER NOT NULL DEFAULT 1, rtl INTEGER);
+        CREATE TABLE IF NOT EXISTS reading_marks(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, book INTEGER NOT NULL, kind INTEGER NOT NULL, chapter INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL,
+            progress REAL NOT NULL, text TEXT NOT NULL, memo TEXT NOT NULL, color TEXT NOT NULL, saved INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS reading_days(
+            book INTEGER NOT NULL, day TEXT NOT NULL, seconds INTEGER NOT NULL, first REAL NOT NULL, last REAL NOT NULL, PRIMARY KEY(book, day)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS reading_marks_book ON reading_marks(book);
         CREATE INDEX IF NOT EXISTS job_items_job ON job_items(job, seq);
         CREATE INDEX IF NOT EXISTS job_folders_job ON job_folders(job);
         CREATE INDEX IF NOT EXISTS corrections_path ON corrections(path);

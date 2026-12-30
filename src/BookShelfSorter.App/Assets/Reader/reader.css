@@ -1,0 +1,37 @@
+:root { --desk: #e9e4db; --paper: #fffdf8; --ink: #1f1f1f; --dim: #77716a; --line: #0002; --pop: #fff; --shade: 0, 0, 0; }
+:root[data-theme=Sepia] { --desk: #d9c9a8; --paper: #f6ead0; --ink: #4a3a24; --dim: #8a7452; --pop: #fbf3e0; }
+:root[data-theme=Dark] { --desk: #17181a; --paper: #232427; --ink: #d3d0ca; --dim: #8d8a85; --line: #fff2; --pop: #303236; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--desk); color: var(--ink); font: 13px "Malgun Gothic", sans-serif; user-select: none; }
+#port { position: absolute; inset: 0; overflow: auto; outline: none; }
+#stage { position: relative; margin: 0 auto; perspective: 2600px; }
+.page { position: absolute; transform-style: preserve-3d; visibility: hidden; z-index: 0; }
+.page.on { visibility: visible; z-index: 1; }
+.page.moving { visibility: visible; z-index: 3; will-change: transform; }
+.front, .back { position: absolute; backface-visibility: hidden; background: var(--paper); box-shadow: 0 2px 14px rgba(var(--shade), .22); overflow: hidden; }
+.front.none { background: transparent; box-shadow: none; }
+.back { transform: rotateY(180deg); }
+.wrap { position: absolute; overflow: hidden; }
+iframe { border: 0; display: block; transform-origin: 0 0; background: transparent; color-scheme: light; }
+.head, .foot { position: absolute; left: 6%; right: 6%; text-align: center; font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.head { top: 12px; }
+.foot { bottom: 11px; }
+.ribbon { position: absolute; top: 0; right: 26px; width: 15px; height: 30px; background: #d9534f; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); }
+/* 책 가운데의 골과, 넘어가는 종이의 그늘 */
+.gutter { position: absolute; inset: 0; pointer-events: none; }
+.page.left .gutter { background: linear-gradient(to left, rgba(var(--shade), .16), transparent 7%); }
+.page.right .gutter { background: linear-gradient(to right, rgba(var(--shade), .16), transparent 7%); }
+.shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: rgb(var(--shade)); }
+#bar { position: absolute; z-index: 20; display: flex; gap: 6px; align-items: center; padding: 7px 9px; border-radius: 9px; background: var(--pop); border: 1px solid var(--line); box-shadow: 0 4px 18px #0004; }
+button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { background: #8883; }
+button:focus-visible { outline: 2px solid #4c9be0; }
+button.main { background: #257de0; color: #fff; border-color: #257de0; }
+#bar .color { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid #0003; }
+#bar .color.now { border-color: var(--ink); }
+#note { position: absolute; z-index: 21; width: 320px; padding: 10px; border-radius: 9px; background: var(--pop); border: 1px solid var(--line); box-shadow: 0 4px 18px #0004; }
+#note textarea { width: 100%; height: 110px; resize: none; font: 14px "Malgun Gothic", sans-serif; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 8px; user-select: text; }
+#note div { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+#notice { position: absolute; z-index: 22; left: 50%; bottom: 34px; transform: translateX(-50%); max-width: 90%; padding: 9px 18px; border-radius: 18px; background: #2b2d31ee; color: #fff; pointer-events: none; }
+#busy { position: absolute; z-index: 5; left: 50%; top: 45%; transform: translateX(-50%); padding: 9px 18px; border-radius: 18px; background: var(--pop); border: 1px solid var(--line); }

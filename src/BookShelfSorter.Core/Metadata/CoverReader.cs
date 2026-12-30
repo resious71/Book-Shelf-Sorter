@@ -217,7 +217,7 @@ public static class CoverReader
     }
 
     /// <summary>Mac에서 압축하면 함께 들어가는, 이름만 그림인 파일.</summary>
-    private static bool IsLeftover(string key) => key.Replace('\\', '/') is var name
+    internal static bool IsLeftover(string key) => key.Replace('\\', '/') is var name
         && (name.Contains("__MACOSX/", StringComparison.OrdinalIgnoreCase) || name[(name.LastIndexOf('/') + 1)..].StartsWith("._", StringComparison.Ordinal));
 
     /// <summary>PDF에는 표지가 따로 없으므로 첫 쪽을 그린다.</summary>

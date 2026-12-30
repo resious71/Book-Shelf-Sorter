@@ -103,6 +103,26 @@ function Do-Shelf{
  Chip '장르 탭' '소설';Type-In $root '책장 검색' '삼국지 2';Start-Sleep 1;Press $root '삼국지 2권';Start-Sleep 1
  Snap 'shelf-search' $root @((In (In $root List '장르 탭') ListItem '소설'),(In $root Edit '책장 검색'),(In $root Tree '책장 폴더'),(B '책장 책 열기'))
 }
+function Read-Book($n){
+ Tab $root '책장';Type-In $root '책장 검색' $n;Start-Sleep -Milliseconds 1200;Press $root $n
+ Press $root '책장 책 열기';$t=[Diagnostics.Stopwatch]::StartNew();while(-not (Id $root 'DeskPlace').Current.Name -and $t.Elapsed.TotalSeconds -lt 20){Start-Sleep -Milliseconds 200};Start-Sleep 1
+}
+function Do-Desk{
+ Tab $root '책장';$t=[Diagnostics.Stopwatch]::StartNew();while(-not (In $root Button '느린 우체국') -and $t.Elapsed.TotalSeconds -lt 10){Start-Sleep -Milliseconds 300}
+ foreach($n in '겨울 정원','종이배 축제','고래 만화','느린 우체국','등대섬 이야기'){Read-Book $n;Press $root '책 덮기'}
+ python "$PSScriptRoot\seed_desk.py" "$Drive\data5\data.sqlite"
+ Read-Book '등대섬 이야기';Press $root '보기 설정';Combo $root '쪽 보기' '두 쪽';Press $root '보기 설정';Start-Sleep 1
+ Snap 'desk-read' $root @((B '책 덮기'),@((B '목차'),(B '보기 설정')),(B '책갈피'),(In $root Slider '읽는 위치'),@((B '뒤쪽으로')))
+ (B '뒤쪽으로').GetCurrentPattern($InvokeP::Pattern).Invoke();Start-Sleep -Milliseconds 150;Snap 'desk-turn';Start-Sleep 1
+ Press $root '보기 설정';Combo $root '쪽 보기' '한 쪽';Start-Sleep 1
+ Snap 'desk-view' $root @((In $root ComboBox '배경'),(In $root ComboBox '쪽 보기'),(In $root Button '책장 넘김 효과'),@((B '글자 작게'),(B '글자 크게')))
+ Press $root '책갈피와 형광펜';Pick ((In $root List '책갈피와 형광펜 목록').FindAll('Descendants',(Cond ControlType $CT::ListItem))[0]);Start-Sleep 1
+ Snap 'desk-marks' $root @((In $root List '책갈피와 형광펜 목록'),(B '표시 지우기'))
+ Press $root '책에서 찾기';Type-In $root '찾을 글' '작은 불빛';Press $root '찾기 시작';Start-Sleep 2;Pick ((In $root List '찾은 곳').FindAll('Descendants',(Cond ControlType $CT::ListItem))[1]);Start-Sleep 1
+ Snap 'desk-search' $root @((In $root Edit '찾을 글'),(In $root List '찾은 곳'),(B '읽던 곳으로 돌아가기'))
+ Press $root '책 덮기';Start-Sleep 1;Pick ((In $root DataGrid '읽은 이력').FindFirst('Descendants',(Cond ControlType $CT::DataItem)));Start-Sleep 1
+ Snap 'desk' $root @((B '등대섬 이야기 이어 읽기'),(B '등대섬 이야기 다 읽음으로 바꾸기'),(In $root DataGrid '읽은 이력'),(@(In $root Text '날짜별 기록')+@($root.FindAll('Descendants',(Cond ControlType $CT::Text))|?{$_.Current.Name -match '% → '})),(B '기록 지우기'))
+}
 function Do-Watch{
  $src=Join-Path "$Drive\" '내려받은 책';$more=Join-Path "$Drive\" '새 책'
  Get-ChildItem $more|%{Copy-Item $_.FullName $src}
@@ -112,6 +132,6 @@ function Do-Watch{
  Get-ChildItem $more|%{Remove-Item (Join-Path $src $_.Name)}
 }
 $data=@{Start='data2';Simulation='data2';Shelf='data4'}[$Section]
-if($Section -eq 'Work'){$data='data'};if($Section -eq 'Settings'){$data='data4'};if($Section -eq 'Run'){$data='data'};if($Section -eq 'Watch'){$data='data3'}
+if($Section -eq 'Work'){$data='data'};if($Section -eq 'Settings'){$data='data4'};if($Section -eq 'Run'){$data='data'};if($Section -eq 'Watch'){$data='data3'};if($Section -eq 'Desk'){$data='data5'}
 Start-App $Exe (Join-Path "$Drive\" $data)
 try{& "Do-$Section"}catch{"실패: $_ ($($_.InvocationInfo.ScriptLineNumber)줄)"}finally{if($Section -eq 'Watch'){$p.Kill()}else{Stop-App}}

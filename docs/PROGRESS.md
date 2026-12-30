@@ -183,3 +183,9 @@
   - 예스24의 분야 이름은 공개된 코드와 문서에서 모았다. 모르는 분야는 장르를 정하지 않고 넘어간다. 새 이름은 `Yes24Reader.Names`나 `GenreMapper`의 표에 더한다.
   - 알라딘도 요청받았지만 OpenAPI가 종료되어 넣지 않았다.
   - 확인하지 못함: 실제 인증키로 받은 예스24의 성공 응답, 실제 분야 이름과 한도 초과 문구, 상품 페이지 열기, 어두운 테마와 고대비.
+- 추가 요청(2026-12-30, R98~R103): 독서대 탭. 버전은 1.8.0이다.
+  - 책을 펼치는 코드는 `Core/Reading`, 책 화면은 `App/Assets/Reader`의 HTML·CSS·JS, 둘을 잇는 것은 `ReadingDeskView`(WebView2)와 `ReadingDeskViewModel`이다. 화면과 주고받는 메시지는 `reader.js`의 맨 아래 표와 `ReadingDeskViewModel.Receive`에 있다.
+  - 책 화면을 들여다보려면 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`으로 앱을 띄우고 개발자 도구 프로토콜로 연결한다.
+  - 시험용 책은 `tools/help-shots/make_reading.py`가 만든다(PDF는 Edge로 만든다).
+  - 책장의 [열기]와 두 번 누르기는 독서대에서 연다. 분류 목록과 통계의 [열기]는 그대로 기본 프로그램이다.
+  - 확인하지 못함: 실제 책, CBR·CB7, 소리 내어 읽기의 실제 소리, 실제 마우스로 두 번 누르기, WebView2 런타임이 없는 PC, 앱의 어두운 테마와 고대비.

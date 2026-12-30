@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>독서대</title>
+<link rel="stylesheet" href="reader.css">
+</head>
+<body>
+<div id="port"><div id="stage"></div></div>
+<div id="bar" role="toolbar" aria-label="고른 글" hidden></div>
+<div id="note" role="dialog" aria-label="메모" hidden>
+  <textarea aria-label="메모" placeholder="메모"></textarea>
+  <div><button id="note-cancel">취소</button><button id="note-save" class="main">저장</button></div>
+</div>
+<div id="notice" role="status" hidden></div>
+<div id="busy" hidden>책을 펼치는 중</div>
+<script src="reader.js"></script>
+</body>
+</html>

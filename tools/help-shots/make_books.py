@@ -104,8 +104,8 @@ book(DST, "미분류/알 수 없는 책")
 for i, (title, author, genre) in enumerate((("별 헤는 밤", "윤동주", "시"), ("80일간의 세계 일주", "쥘 베른", "외국소설"), ("동의보감", "허준", "의학"))):
     book(os.path.join(root, "새 책"), title, author=author, genre=genre, color=("2f4f7a", "7a5a2f", "4a6b4a")[i])
 
-for name in ("data", "data2", "data3", "data4"):
+for name in ("data", "data2", "data3", "data4", "data5"):
     os.makedirs(os.path.join(root, name))
     rules = [{"Kind": "Author", "Text": "김용", "Genre": "소설", "SubGenre": "무협"}, {"Kind": "Keyword", "Text": "레시피", "Genre": "취미·실용", "SubGenre": "요리"}]
     with open(os.path.join(root, name, "settings.json"), "w", encoding="utf-8") as f:
-        json.dump({"Source": sys.argv[2] + "\\내려받은 책", "Target": sys.argv[2] + "\\정리한 책", "Rules": rules, "WatchSource": name == "data3"}, f, ensure_ascii=False)
+        json.dump({"Source": sys.argv[2] + "\\내려받은 책", "Target": sys.argv[2] + ("\\읽을 책" if name == "data5" else "\\정리한 책"), "Rules": rules, "WatchSource": name == "data3"}, f, ensure_ascii=False)

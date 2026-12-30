@@ -45,6 +45,7 @@ public sealed partial class MainViewModel : ObservableObject
         Execution = new ExecutionViewModel(this, store.DataDirectory);
         Statistics = new StatisticsViewModel(this, store.DataDirectory);
         Bookshelf = new BookshelfViewModel(this, store.DataDirectory);
+        Desk = new ReadingDeskViewModel(this, store.DataDirectory);
         ActiveJob = Work.Job;
         Source = Settings.Source;
         Target = Settings.Target;
@@ -59,7 +60,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ExecutionViewModel Execution { get; }
     public StatisticsViewModel Statistics { get; }
     public BookshelfViewModel Bookshelf { get; }
-    public const int StatisticsTab = 2, BookshelfTab = 3;
+    public ReadingDeskViewModel Desk { get; }
+    public const int StatisticsTab = 2, BookshelfTab = 3, DeskTab = 4;
     public ClassificationService Classifier { get; }
     public OnlineAccess Online { get; }
     public AiAccess Ai { get; }
@@ -90,6 +92,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (value == StatisticsTab) Statistics.OnShown();
         if (value == BookshelfTab) Bookshelf.OnShown();
+        if (value == DeskTab) Desk.OnShown();
     }
 
     partial void OnSourceChanged(string value)
@@ -422,6 +425,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void OnClosing()
     {
+        Desk.OnClosing();
         _closing.Cancel();
         _sourceChanged.Stop();
         StopWatcher();
