@@ -56,6 +56,14 @@
                                 <TextBlock Style="{StaticResource Hint}" Text="정리나 되돌리기가 끝나거나 오류로 멈추면 알립니다. 분류와 시뮬레이션이 끝난 것은 다른 창을 보고 있을 때만 알립니다." />
                             </StackPanel>
                         </DockPanel>
+                        <DockPanel Margin="0,14,0,0">
+                            <ComboBox DockPanel.Dock="Right" Width="130" VerticalAlignment="Center" Margin="24,0,0,0" ItemsSource="{Binding CoverSizes}" DisplayMemberPath="Name" SelectedValuePath="Size"
+                                      SelectedValue="{Binding ShelfCovers}" AutomationProperties.Name="책장의 표지 크기" />
+                            <StackPanel>
+                                <TextBlock Text="책장의 표지 크기" />
+                                <TextBlock Style="{StaticResource Hint}" Text="책장에 꽂힌 표지를 더 크게 봅니다. 크게 하면 한 줄에 꽂히는 책이 줄어듭니다." />
+                            </StackPanel>
+                        </DockPanel>
                         </StackPanel>
                     </Border>
                     <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,12,0,0">

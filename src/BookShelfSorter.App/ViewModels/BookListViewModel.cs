@@ -80,6 +80,7 @@ public sealed partial class BookListViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(JobViewModel.IsRunning)) _main.OnJobChanged(this);
         };
+        CoverImage.Turned += OnCoverTurned;
         SelectedFilter = Filters[0];
         Range = Ranges[0];
         BooksView = CollectionViewSource.GetDefaultView(Books);
@@ -984,7 +985,7 @@ public sealed partial class BookListViewModel : ObservableObject
     public partial BookRow? SelectedBook { get; set; }
     [ObservableProperty] public partial bool HasSelection { get; set; }
     [ObservableProperty] public partial string SelectionText { get; set; } = "";
-    [ObservableProperty] public partial ImageSource? Cover { get; set; }
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(TurnCoverCommand))] public partial ImageSource? Cover { get; set; }
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyGenreCommand))]
     public partial GenreDefinition? EditGenre { get; set; }
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyGenreCommand))]
@@ -1139,19 +1140,34 @@ public sealed partial class BookListViewModel : ObservableObject
 
     // ── 표지와 열기 (R61) ──
 
-    private async void LoadCover()
+    /// <param name="isTurned">보고 있는 표지를 돌렸는지 여부. 새 그림이 나올 때까지 지금 그림을 둔다.</param>
+    private async void LoadCover(bool isTurned = false)
     {
         _coverLoad?.Cancel();
-        Cover = null;
+        if (!isTurned) Cover = null;
         if (SelectedBook is not { } row) return;
         var load = _coverLoad = new CancellationTokenSource();
         try
         {
-            await Task.Delay(120, load.Token); // 방향키로 빠르게 넘길 때 모두 읽지 않는다.
+            if (!isTurned) await Task.Delay(120, load.Token); // 방향키로 빠르게 넘길 때 모두 읽지 않는다.
             var image = await CoverImage.LoadAsync(row.Book, load.Token);
             if (!load.IsCancellationRequested) Cover = image;
         }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>누운 표지를 90도 돌린다(R109). 책 파일은 고치지 않는다.</summary>
+    [RelayCommand(CanExecute = nameof(CanTurnCover))]
+    private async Task TurnCoverAsync()
+    {
+        if (SelectedBook is { } row && await CoverImage.TurnAsync(row.Book) is { Length: > 0 } problem) Message = problem;
+    }
+
+    private bool CanTurnCover => Cover is not null;
+
+    private void OnCoverTurned(ScannedBook book)
+    {
+        if (SelectedBook is { } row && CoverTurnStore.IsSame(row.Book, book)) LoadCover(isTurned: true);
     }
 
     private bool CanOpen => SelectedBook is not null;

@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using BookShelfSorter.Core.Ai;
 using BookShelfSorter.Core.Classification;
 using BookShelfSorter.Core.Execution;
+using BookShelfSorter.Core.Library;
 using BookShelfSorter.Core.Planning;
 using BookShelfSorter.Core.Scanning;
 using BookShelfSorter.Core.Storage;
@@ -40,6 +41,7 @@ public sealed partial class MainViewModel : ObservableObject
         Ai = new AiAccess(store.DataDirectory, Online.Keys);
         Planner = new MovePlanner(Comparer);
         Settings = store.Load();
+        CoverImage.UseTurns(new CoverTurnStore(store.DataDirectory));
         Work = new BookListViewModel(this, "책 분류", isSimulation: false);
         Simulation = new BookListViewModel(this, "분류 시뮬레이션", isSimulation: true);
         Execution = new ExecutionViewModel(this, store.DataDirectory);
@@ -124,7 +126,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>직접 수정한 내용을 저장하고 두 탭에 모두 반영한다.</summary>
-    public async Task ChangeCorrectionsAsync(BookListViewModel? list, Action<CorrectionStore> change)
+    /// <returns>저장했으면 true.</returns>
+    public async Task<bool> ChangeCorrectionsAsync(BookListViewModel? list, Action<CorrectionStore> change)
     {
         var shown = list ?? Work;
         try
@@ -135,9 +138,10 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception e) when (e is DbException or IOException or UnauthorizedAccessException)
         {
             shown.Message = $"수정한 내용을 저장하지 못했습니다. {e.Message}";
-            return;
+            return false;
         }
         await ReclassifyAsync(list);
+        return true;
     }
 
     /// <summary>책장에서 옮기는 책의 장르를 기억한다(R83). 옮긴 뒤에도 기록이 새 위치를 따라간다.</summary>
@@ -149,6 +153,9 @@ public sealed partial class MainViewModel : ObservableObject
         _corrections.Save(groups, genre, subGenre);
         foreach (var (books, name) in groups) _corrections.SaveSeries(books, name, isRename: false);
     }
+
+    /// <summary>책장에서 푼 책을 기억한다(R110).</summary>
+    public void RememberUnbound(IReadOnlyList<ShelfBook> books) => ShelfMove.RememberUnbound(_corrections, books);
 
     private async Task ReclassifyAsync(BookListViewModel? first)
     {

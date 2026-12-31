@@ -51,6 +51,20 @@ public static class Bookshelf
             .ThenBy(x => x.Series.Length > 0 ? x.Series : x.Title, StringComparer.CurrentCulture).ThenBy(x => x.Main.VolumeOrder).ThenBy(x => x.Title, StringComparer.CurrentCulture)], ct).ConfigureAwait(false);
     }
 
+    /// <summary>선반마다 책을 늘어놓는다(R112). 시리즈는 한 덩어리로 옮기고, 순서가 같은 책은 제목순으로 둔다.</summary>
+    /// <param name="books"><see cref="BuildAsync"/>가 만든 순서(제목순)의 책.</param>
+    /// <param name="timeOf">책을 추가하거나 읽은 때. 모르면 <see cref="DateTime.MinValue"/>.</param>
+    public static IReadOnlyList<ShelfBook> Sort(IReadOnlyList<ShelfBook> books, ShelfOrder order, Func<ShelfBook, DateTime> timeOf)
+    {
+        if (order == ShelfOrder.Title) return books;
+        var shelves = books.GroupBy(x => (x.Genre, x.SubGenre)).Select(shelf => shelf.GroupBy(x => x.Series.Length > 0 ? (object)x.SeriesKey : x));
+        if (order == ShelfOrder.Author)
+            return [.. shelves.SelectMany(shelf => shelf.Select(x => (Books: x, Author: x.Select(y => y.Main.Authors.Trim()).FirstOrDefault(y => y.Length > 0) ?? ""))
+                .OrderBy(x => x.Author.Length == 0).ThenBy(x => x.Author, StringComparer.CurrentCulture).SelectMany(x => x.Books))];
+        return [.. shelves.Select(shelf => shelf.Select(x => (Books: x, Time: x.Max(timeOf))).OrderByDescending(x => x.Time).ToList())
+            .OrderByDescending(x => x[0].Time).SelectMany(x => x.SelectMany(y => y.Books))];
+    }
+
     /// <summary>같은 시리즈의 책을 한 칸으로 모은다(R94). 한 권만 있으면 형식이 여럿이어도 책 그대로 두고, 시리즈의 폴더를 보고 있으면 모으지 않는다.</summary>
     /// <param name="folder">보고 있는 폴더. 맨 위면 비어 있다.</param>
     public static IReadOnlyList<IReadOnlyList<ShelfBook>> Stack(IReadOnlyList<ShelfBook> books, string folder)

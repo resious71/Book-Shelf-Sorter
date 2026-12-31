@@ -34,6 +34,8 @@ public sealed record AiModelOption(AiModel Model)
     public string Name => string.Create(CultureInfo.InvariantCulture, $"{Model.Name}  (100만 토큰당 입력 ${Model.InputPrice:0.##}, 출력 ${Model.OutputPrice:0.##})");
 }
 
+public sealed record CoverSizeChoice(ShelfCoverSize Size, string Name);
+
 public sealed record RuleKindChoice(RuleKind Kind, string Name);
 
 public sealed partial class SettingsViewModel : ObservableObject
@@ -54,6 +56,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         IncludeSubfolders = settings.IncludeSubfolders;
         KeepAwake = settings.KeepAwake;
         NotifyWhenDone = settings.NotifyWhenDone;
+        ShelfCovers = settings.ShelfCovers;
         WatchSource = settings.WatchSource;
         ExcludedFolders = new(settings.ExcludedFolders);
         foreach (var genre in settings.Genres)
@@ -78,6 +81,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial bool IncludeSubfolders { get; set; }
     [ObservableProperty] public partial bool KeepAwake { get; set; }
     [ObservableProperty] public partial bool NotifyWhenDone { get; set; }
+    /// <summary>책장의 표지 크기(R111).</summary>
+    [ObservableProperty] public partial ShelfCoverSize ShelfCovers { get; set; }
+    public IReadOnlyList<CoverSizeChoice> CoverSizes { get; } = [new(ShelfCoverSize.Normal, "보통"), new(ShelfCoverSize.Large, "크게"), new(ShelfCoverSize.ExtraLarge, "아주 크게")];
     [ObservableProperty] public partial bool WatchSource { get; set; }
     public string WatchedFolder => string.IsNullOrWhiteSpace(_settings.Source) ? "아직 소스 폴더를 정하지 않았습니다. 메인 화면에서 정하면 그 폴더를 감시합니다." : $"감시할 폴더: {_settings.Source}";
     public ObservableCollection<string> ExcludedFolders { get; }
@@ -404,6 +410,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         IncludeSubfolders = IncludeSubfolders,
         KeepAwake = KeepAwake,
         NotifyWhenDone = NotifyWhenDone,
+        ShelfCovers = ShelfCovers,
         WatchSource = WatchSource,
         UseOnline = UseOnline,
         UseAppleBooks = Providers.Any(x => !x.Info.NeedsKey && x.IsEnabled),

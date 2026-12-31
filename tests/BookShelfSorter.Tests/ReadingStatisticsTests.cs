@@ -135,4 +135,26 @@ public sealed class ReadingStatisticsTests
         Assert.Equal(Minutes(5), ReadingStatistics.Build(store.Log(), ReadingRange.All, Today, _ => "").Time);
         SqliteConnection.ClearAllPools();
     }
+
+    [Fact]
+    public void Goal_counts_all_books_of_the_day_and_the_calendar_year()
+    {
+        Add("가", @"C:\책\가.epub", "", 0.5, 40, null, (0, 12, 0, 0.1), (1, 30, 0.1, 0.3), (2, 29, 0.3, 0.4), (31, 60, 0.4, 0.5)); // 31일 전은 지난달이다.
+        Add("나", @"C:\책\나.epub", "", 1, 9, 0, (0, 8, 0, 1), (2, 1, 0, 0));
+        Add("다", @"C:\책\다.epub", "", 1, 400, 364); // 1월 1일
+        Add("라", @"C:\책\라.epub", "", 1, 400, 365); // 지난해 12월 31일
+        var log = new ReadingLog(_books, _days.ToLookup(x => x.Book, x => x.Day), _marks);
+
+        var goal = ReadingGoal.Build(log, 30, 4, Today.AddHours(23.5));
+        Assert.Equal((Minutes(20), 2, 2, 4), (goal.Today, goal.DaysMet, goal.Finished, goal.Expected));
+        Assert.Equal(2 / 3.0, goal.DayProgress, 6);
+        Assert.Equal((0.5, false, false), (goal.YearProgress, goal.IsDayMet, goal.IsYearMet));
+
+        var small = ReadingGoal.Build(log, 20, 1, Today);
+        Assert.Equal((true, true, 1.0, 1.0), (small.IsDayMet, small.IsYearMet, small.DayProgress, small.YearProgress));
+        var none = ReadingGoal.Build(log, 0, 0, Today);
+        Assert.Equal((false, false, 0.0, 0.0, 0), (none.IsDayMet, none.IsYearMet, none.DayProgress, none.YearProgress, none.DaysMet));
+        Assert.Equal(12, ReadingGoal.Build(log, 0, 24, new DateTime(2026, 7, 2)).Expected);
+        Assert.Equal(0, ReadingGoal.Build(new ReadingLog([], _days.ToLookup(x => x.Book, x => x.Day), []), 30, 12, Today).Finished);
+    }
 }

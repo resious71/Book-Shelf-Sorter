@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data.Common;
 using System.IO;
 using System.Windows.Input;
@@ -9,10 +10,13 @@ using BookShelfSorter.Core.Planning;
 using BookShelfSorter.Core.Progress;
 using BookShelfSorter.Core.Reading;
 using BookShelfSorter.Core.Series;
+using BookShelfSorter.Core.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace BookShelfSorter.App.ViewModels;
+
+public sealed record ShelfOrderChoice(ShelfOrder Order, string Name);
 
 /// <summary>책장 탭(R75). 사용자가 고른 책을 다른 분류로 옮기거나(R83) 시리즈로 묶거나(R90) 지울 때(R85) 말고는 고른 폴더의 책을 읽기만 한다.</summary>
 public sealed partial class BookshelfViewModel : ObservableObject
@@ -20,6 +24,9 @@ public sealed partial class BookshelfViewModel : ObservableObject
     private readonly MainViewModel main;
     private const int MaxCovers = 300;
     private readonly LibraryStore _library;
+    private readonly ReadingStore _reading;
+    /// <summary>파일을 만든 때. 정렬할 때마다 디스크를 다시 읽지 않게 기억한다.</summary>
+    private readonly ConcurrentDictionary<string, DateTime> _added = new(StringComparer.OrdinalIgnoreCase);
     private readonly LinkedList<ShelfCell> _covers = [];
     private IReadOnlyList<ShelfBook>? _books;
     private Dictionary<string, ShelfCell> _cells = new(StringComparer.OrdinalIgnoreCase);
@@ -39,6 +46,9 @@ public sealed partial class BookshelfViewModel : ObservableObject
     {
         this.main = main;
         _library = new LibraryStore(dataDirectory);
+        _reading = new ReadingStore(dataDirectory);
+        CoverImage.Turned += OnCoverTurned;
+        ResizeCovers();
         Picker.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(GenrePicker.Detail) or nameof(GenrePicker.SubGenre) or nameof(GenrePicker.Genre)) MoveCommand.NotifyCanExecuteChanged();
@@ -81,7 +91,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
             OnPropertyChanged(nameof(HasDetails));
         }
     }
-    [ObservableProperty] public partial ImageSource? Cover { get; set; }
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(TurnCoverCommand))] public partial ImageSource? Cover { get; set; }
 
     /// <summary>다른 책장이나 다른 책을 보게 되어 맨 위로 올라가야 할 때 알린다.</summary>
     /// <remarks>넘기는 값은 보여줄 줄의 번호다. 시리즈를 보고 돌아올 때는 그 시리즈가 있던 줄이고, 그 밖에는 0이다.</remarks>
@@ -89,7 +99,51 @@ public sealed partial class BookshelfViewModel : ObservableObject
 
     // ── 폴더 ──
 
-    public void OnShown() => _ = ShowAsync();
+    public void OnShown()
+    {
+        _ = ShowAsync();
+        if (Order == ShelfOrder.Read) _ = FilterAsync(TimeSpan.Zero, moved: false); // 그사이 독서대에서 읽은 책을 앞으로 옮긴다.
+    }
+
+    // ── 정렬 (R112) ──
+
+    public IReadOnlyList<ShelfOrderChoice> Orders { get; } = [new(ShelfOrder.Title, "제목순"), new(ShelfOrder.Author, "저자순"), new(ShelfOrder.Added, "최근 추가순"), new(ShelfOrder.Read, "최근 읽은 순")];
+
+    public ShelfOrder Order
+    {
+        get => main.Settings.ShelfOrder;
+        set
+        {
+            if (value == Order) return;
+            main.SaveSettings(main.Settings with { ShelfOrder = value });
+            OnPropertyChanged();
+            _ = FilterAsync(TimeSpan.Zero);
+        }
+    }
+
+    private IReadOnlyList<ShelfBook> Sort(IReadOnlyList<ShelfBook> books, ShelfOrder order)
+    {
+        var read = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        if (order == ShelfOrder.Added) Parallel.ForEach(books.SelectMany(x => x.Files), x => _added.GetOrAdd(x.File.FullPath, AddedAt));
+        if (order == ShelfOrder.Read)
+        {
+            try
+            {
+                foreach (var x in _reading.List()) read.TryAdd(x.Path, x.Last);
+            }
+            catch (Exception e) when (IsStorageError(e)) { } // 기록을 읽지 못하면 제목순으로 보여준다.
+        }
+        return Bookshelf.Sort(books, order, x => x.Files.Max(y => order == ShelfOrder.Added ? _added.GetValueOrDefault(y.File.FullPath) : read.GetValueOrDefault(y.File.FullPath)));
+    }
+
+    private static DateTime AddedAt(string path)
+    {
+        try
+        {
+            return File.GetCreationTimeUtc(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return DateTime.MinValue; }
+    }
 
     /// <summary>작업이 시작되면 폴더 확인을 멈추고, 끝나면 바뀐 내용을 반영한다.</summary>
     public void OnBusyChanged()
@@ -101,8 +155,22 @@ public sealed partial class BookshelfViewModel : ObservableObject
         else if (IsShown) _ = ShowAsync();
     }
 
+    /// <summary>표지 크기의 배율(R111).</summary>
+    public double CoverScale => main.Settings.ShelfCovers switch { ShelfCoverSize.Large => 1.25, ShelfCoverSize.ExtraLarge => 1.5, _ => 1 };
+
+    private void ResizeCovers()
+    {
+        var width = (int)(CoverImage.Small * CoverScale);
+        if (width == ShelfCell.CoverWidth) return;
+        ShelfCell.CoverWidth = width;
+        // 작게 읽어 둔 표지는 키우면 흐리므로 다시 읽는다.
+        foreach (var cell in _covers) cell.Forget();
+        OnPropertyChanged(nameof(CoverScale));
+    }
+
     public void OnSettingsChanged()
     {
+        ResizeCovers();
         _books = null; // 장르 목록이 바뀌면 꽂을 자리도 달라진다.
         if (IsShown) _ = ShowAsync();
     }
@@ -149,6 +217,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         _stacks.Clear();
         _sections.Clear();
         _covers.Clear();
+        _added.Clear();
         _expanded.Clear();
         _filter?.Cancel();
         _isReplacing = true;
@@ -222,6 +291,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         _refresh = null;
         Job.Finish(text, completed: problem.Length == 0);
         if (main.Closing.IsCancellationRequested || folder != Folder) return;
+        if (isChanged) _added.Clear();
         if (isChanged || _books is null) await LoadAsync(folder);
         if (folder != Folder) return;
         if (HasBooks) Message = problem;
@@ -329,15 +399,16 @@ public sealed partial class BookshelfViewModel : ObservableObject
         if (tab.Series is { } key && !_stacks.ContainsKey(key)) tab.Series = null; // 옮기거나 지워 없어진 시리즈
         var (search, folder) = (tab.Search, tab.Folder);
         var opened = tab.Series is { } open ? _stacks[open] : null;
+        var order = Order;
         var (found, node) = await Task.Run(() =>
         {
             var query = new TextSearch.Query(search);
             // 트리의 권수도 검색 결과로 세어, 찾은 책이 어느 폴더에 있는지 따라 내려갈 수 있다.
             List<ShelfBook> matched = [.. books.Where(x => (tab.Genre is null || x.Genre == tab.Genre) && x.Search.Matches(query))];
-            return ((List<ShelfBook>)[.. matched.Where(x => x.IsIn(folder))], ShelfTree.Build(matched.Select(x => (x.Folder, (object)x)), folder));
+            return (Sort([.. matched.Where(x => x.IsIn(folder))], order), ShelfTree.Build(matched.Select(x => (x.Folder, (object)x)), folder));
         });
         if (mine.IsCancellationRequested || _books != books) return;
-        if (opened is not null) found = [.. opened.Volumes];
+        if (opened is not null) found = opened.Volumes;
         foreach (var x in Tree.SelectMany(x => x.All))
             if (x.IsExpanded) _expanded.Add(x.Path); else _expanded.Remove(x.Path);
         for (var up = folder; up.Length > 0; up = Path.GetDirectoryName(up) ?? "") _expanded.Add(up);
@@ -353,6 +424,8 @@ public sealed partial class BookshelfViewModel : ObservableObject
             if (!_chosen.All(visible.Contains)) Choose([.. _chosen.Where(visible.Contains)]); // 보이지 않는 책을 모르고 옮기지 않게 한다.
         }
         UpFolderCommand.NotifyCanExecuteChanged();
+        UnbindOpenedCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanShowUnbindAll));
         Arrange();
         if (moved) PlaceChanged?.Invoke(from is null ? 0 : Math.Max(0, Rows.ToList().FindIndex(x => x.Cells.Contains(from))));
 
@@ -430,6 +503,9 @@ public sealed partial class BookshelfViewModel : ObservableObject
         RemoveCommand.NotifyCanExecuteChanged();
         MakeSeriesCommand.NotifyCanExecuteChanged();
         AddToSeriesCommand.NotifyCanExecuteChanged();
+        UnbindSeriesCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(HasSeriesChosen));
+        OnPropertyChanged(nameof(CanShowUnbindAll));
         LoadPicker();
     }
 
@@ -441,14 +517,35 @@ public sealed partial class BookshelfViewModel : ObservableObject
         if (newValue is null && _chosen.Count > 0) Choose([]);
         _coverLoad?.Cancel();
         Cover = newValue?.Cover;
-        if (newValue is null) return;
+        if (newValue is not null) await LoadCoverAsync(newValue);
+    }
+
+    private async Task LoadCoverAsync(ShelfCell cell)
+    {
+        _coverLoad?.Cancel();
         var load = _coverLoad = new CancellationTokenSource();
         try
         {
-            var image = await newValue.ReadAsync(CoverImage.Large, load.Token);
+            var image = await cell.ReadAsync(CoverImage.Large, load.Token);
             if (!load.IsCancellationRequested) Cover = image;
         }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>누운 표지를 90도 돌린다(R109). 책 파일은 고치지 않는다.</summary>
+    [RelayCommand(CanExecute = nameof(CanTurnCover))]
+    private async Task TurnCoverAsync()
+    {
+        if (Selected?.CoverFile is { } file && await CoverImage.TurnAsync(file) is { Length: > 0 } problem) Message = problem;
+    }
+
+    private bool CanTurnCover => Cover is not null;
+
+    private void OnCoverTurned(ScannedBook book)
+    {
+        bool IsTurned(ShelfCell x) => x.CoverFile is { } file && CoverTurnStore.IsSame(file, book);
+        foreach (var cell in _covers.Where(IsTurned).ToList()) _ = cell.RefreshAsync();
+        if (Selected is { } selected && IsTurned(selected)) _ = LoadCoverAsync(selected);
     }
 
     // ── 다른 분류로 이동 (R83) ──
@@ -477,6 +574,8 @@ public sealed partial class BookshelfViewModel : ObservableObject
         RemoveCommand.NotifyCanExecuteChanged();
         MakeSeriesCommand.NotifyCanExecuteChanged();
         AddToSeriesCommand.NotifyCanExecuteChanged();
+        UnbindSeriesCommand.NotifyCanExecuteChanged();
+        UnbindOpenedCommand.NotifyCanExecuteChanged();
         UndoMoveCommand.NotifyCanExecuteChanged();
     }
 
@@ -485,7 +584,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanMove))]
     private Task MoveAsync() => MoveToAsync(Moving(), Picker.Genre!.Name, Picker.Path);
 
-    private Task MoveToAsync(IReadOnlyList<ShelfBook> books, string genre, string? sub) => RelocateAsync(books, genre, sub, "고른 책을 옮길까요?", "이동",
+    private Task MoveToAsync(IReadOnlyList<ShelfBook> books, string genre, string? sub) => RelocateAsync(books, x => ShelfMove.Plan(main.Planner, x, books, genre, sub), "고른 책을 옮길까요?", "이동",
         "이미 그 분류에 있습니다. 다른 장르를 골라 주세요.", () => main.RememberGenre(ShelfMove.Groups(books), genre, sub));
 
     // ── 끌어다 놓아 이동 (R92) ──
@@ -578,7 +677,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         if (!main.AskSeries(request) || !CanMakeSeries) return;
         var (genre, sub) = (picker.Genre!.Name, picker.Path);
         var bound = ShelfMove.Bind(books, request.Name, genre, sub);
-        await RelocateAsync(bound, genre, sub, "시리즈로 묶을까요?", "묶기", "이미 그 시리즈로 묶여 있습니다.", () => main.RememberSeries(ShelfMove.Groups(bound), genre, sub));
+        await RelocateAsync(bound, x => ShelfMove.Plan(main.Planner, x, bound, genre, sub), "시리즈로 묶을까요?", "묶기", "이미 그 시리즈로 묶여 있습니다.", () => main.RememberSeries(ShelfMove.Groups(bound), genre, sub));
     }
 
     // ── 있는 시리즈에 추가 (R93) ──
@@ -603,12 +702,56 @@ public sealed partial class BookshelfViewModel : ObservableObject
             (books.Count > ChosenBooks.Count ? $"같은 시리즈의 다른 권까지 모두 {books.Count:N0}권을 넣습니다. " : "") + "다음 창에서 옮길 위치를 한 번 더 확인합니다.", all);
         if (!main.AskAddToSeries(request) || request.Selected is not { } series || !CanAddToSeries) return;
         var bound = ShelfMove.AddTo(series, books);
-        await RelocateAsync(bound, series.Genre, series.SubGenre, $"'{series.Name}' 시리즈에 넣을까요?", "추가", "이미 그 시리즈에 있습니다.",
+        await RelocateAsync(bound, x => ShelfMove.Plan(main.Planner, x, bound, series.Genre, series.SubGenre), $"'{series.Name}' 시리즈에 넣을까요?", "추가", "이미 그 시리즈에 있습니다.",
             () => main.RememberSeries(ShelfMove.Groups(bound), series.Genre, series.SubGenre));
     }
 
+    // ── 시리즈 풀기 (R110) ──
+
+    /// <summary>펼쳐 보고 있는 시리즈의 모든 권. 없으면 비어 있다.</summary>
+    private IReadOnlyList<ShelfBook> OpenedVolumes => SelectedTab?.Series is { } key && _stacks.GetValueOrDefault(key) is { } stack ? stack.Volumes : [];
+    /// <summary>모든 권을 푸는 단추를 보여줄지. 책을 골랐으면 책 정보의 단추로 고른 권만 푼다.</summary>
+    public bool CanShowUnbindAll => OpenedVolumes.Count > 0 && _chosen.Count == 0;
+    public bool HasSeriesChosen => ChosenBooks.Any(x => x.Series.Length > 0);
+    private bool CanUnbind => HasSeriesChosen && main.Execution?.CanMoveShelved == true;
+    private bool CanUnbindOpened => OpenedVolumes.Count > 0 && main.Execution?.CanMoveShelved == true;
+
+    /// <summary>고른 권을 시리즈에서 뺀다. 모아 둔 시리즈를 골랐으면 모든 권이다.</summary>
+    [RelayCommand(CanExecute = nameof(CanUnbind))]
+    private Task UnbindSeriesAsync() => UnbindAsync(ChosenBooks);
+
+    /// <summary>펼쳐 보고 있는 시리즈를 모두 푼다.</summary>
+    [RelayCommand(CanExecute = nameof(CanUnbindOpened))]
+    private Task UnbindOpenedAsync() => UnbindAsync(OpenedVolumes);
+
+    private async Task UnbindAsync(IReadOnlyList<ShelfBook> chosen)
+    {
+        Notice = "";
+        if (_books is not { } all) return;
+        var books = ShelfMove.ToUnbind(chosen, all);
+        var inFolder = books.Where(ShelfMove.IsInSeriesFolder).ToList();
+        if (inFolder.Count == 0)
+        {
+            // 이름으로만 묶여 있던 책은 옮길 곳이 없으므로 푼 것만 기억한다.
+            CanUndoMove = false;
+            if (!await main.ChangeCorrectionsAsync(null, x => ShelfMove.RememberUnbound(x, books)))
+            {
+                Notice = main.Work.Message;
+                return;
+            }
+            Notice = $"책 {books.Count:N0}권을 시리즈에서 풀었습니다. 시리즈 폴더에 있던 책이 아니어서 파일은 옮기지 않았습니다.";
+            await LoadAsync(Folder);
+            return;
+        }
+        var unbound = books.ToHashSet();
+        var left = all.Where(x => !unbound.Contains(x) && inFolder.Any(y => y.SeriesKey == x.SeriesKey)).GroupBy(x => x.SeriesKey).Select(x => $"'{x.First().Series}' 시리즈에는 {x.Count():N0}권이 남습니다.");
+        await RelocateAsync(inFolder, x => ShelfMove.Unbind(main.Planner, x, inFolder), "시리즈를 풀까요?", "풀기", "이미 시리즈 폴더 밖에 있습니다.",
+            () => main.RememberUnbound(books), string.Join(Environment.NewLine, left));
+    }
+
     /// <summary>옮길 위치를 보여주고 확인을 받은 뒤 옮긴다.</summary>
-    private async Task RelocateAsync(IReadOnlyList<ShelfBook> books, string genre, string? sub, string question, string action, string nothing, Action remember)
+    /// <param name="note">확인 창에 더 적을 말.</param>
+    private async Task RelocateAsync(IReadOnlyList<ShelfBook> books, Func<TargetLibrary, MovePlan> makePlan, string question, string action, string nothing, Action remember, string note = "")
     {
         Notice = "";
         if (ShelfMove.FindRoot(Folder, main.Target, books) is not { } root)
@@ -617,7 +760,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
             return;
         }
         MovePlan plan;
-        try { plan = await Task.Run(() => ShelfMove.Plan(main.Planner, TargetLibrary.Read(root, null, main.Closing), books, genre, sub)); }
+        try { plan = await Task.Run(() => makePlan(TargetLibrary.Read(root, null, main.Closing))); }
         catch (OperationCanceledException) { return; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -630,7 +773,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
             Notice = plan.Moves.FirstOrDefault(x => x.Kind == MoveKind.Blocked)?.Note ?? nothing;
             return;
         }
-        if (!await main.Confirm(question, Describe(books, plan, moves, root), action, "취소") || main.Execution?.CanMoveShelved != true) return;
+        if (!await main.Confirm(question, Describe(books, plan, moves, root, note), action, "취소") || main.Execution?.CanMoveShelved != true) return;
         var (text, hasMoved) = await main.Execution.MoveShelvedAsync(plan, remember);
         Notice = text;
         CanUndoMove = hasMoved;
@@ -639,7 +782,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         await main.Work.OnShelfMovedAsync(moves.Select(x => x.File.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
-    private static string Describe(IReadOnlyList<ShelfBook> books, MovePlan plan, List<PlannedMove> moves, string root)
+    private static string Describe(IReadOnlyList<ShelfBook> books, MovePlan plan, List<PlannedMove> moves, string root, string note)
     {
         // 이미 제자리에 있는 책은 빼고 보여준다.
         var moving = moves.Select(x => x.File.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -653,6 +796,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         lines.Add("");
         if (moves.Count(x => x.IsRenamed) is var renamed and > 0) lines.Add($"이름이 겹치는 {renamed:N0}개는 [2] 같은 번호를 붙입니다.");
         if (plan.Moves.Count(x => x.Kind == MoveKind.Blocked) is var blocked and > 0) lines.Add($"자리를 만들 수 없는 {blocked:N0}개는 그대로 둡니다.");
+        if (note.Length > 0) lines.Add(note);
         lines.Add("끝난 뒤 [되돌리기]로 원래대로 돌릴 수 있습니다.");
         return string.Join(Environment.NewLine, lines);
     }

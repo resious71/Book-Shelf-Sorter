@@ -45,7 +45,8 @@ public sealed class CorrectionStore
     /// <summary>함께 분류되는 책 모두에 같은 분류를 저장한다. 새 권에도 적용되도록 시리즈 제목도 기억한다.</summary>
     public void Save(IReadOnlyList<BookItem> group, string? seriesName, string genre, string? subGenre) => Save([(group, seriesName)], genre, subGenre);
 
-    public void Save(IReadOnlyList<(IReadOnlyList<BookItem> Books, string? SeriesName)> groups, string genre, string? subGenre)
+    /// <param name="keepSeries">시리즈에서 빼는 책이라, 남은 권이 따르는 시리즈의 장르를 지우지 않을지 여부.</param>
+    public void Save(IReadOnlyList<(IReadOnlyList<BookItem> Books, string? SeriesName)> groups, string genre, string? subGenre, bool keepSeries = false)
     {
         using var db = _data.Open();
         var now = DateTime.UtcNow.Ticks;
@@ -60,7 +61,7 @@ public sealed class CorrectionStore
                 DataFile.Run(db, transaction, "INSERT INTO corrections(path,size,modified,hash,genre,sub,saved) VALUES($a,$b,$c,$d,$e,$f,$g)",
                     book.Book.FullPath, book.Book.Size, book.Book.LastWriteTimeUtc.Ticks, hash, genre, subGenre, now);
             }
-            DeleteSeries(db, transaction, group);
+            if (!keepSeries) DeleteSeries(db, transaction, group);
             if (seriesName is null) continue;
             var authors = string.Join('\n', group.SelectMany(x => x.AuthorKeys).Distinct());
             foreach (var key in group.Select(x => x.SeriesKey).Distinct())

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,15 +11,20 @@ namespace BookShelfSorter.App.Views;
 /// <summary>책장 탭. 파일을 건드리는 것은 고른 책의 분류 이동(R83, 끌어다 놓기는 R92), 시리즈로 묶기(R90), 삭제(R85)뿐이고 모두 한 번 더 묻는다.</summary>
 public partial class BookshelfView : UserControl
 {
-    private const double CellWidth = 132, Side = 44;
+    private const double Side = 44;
+    private double _cellWidth;
 
     public BookshelfView()
     {
         InitializeComponent();
+        Resize(1);
         DataContextChanged += (_, e) =>
         {
-            if (e.OldValue is BookshelfViewModel old) old.PlaceChanged -= OnPlaceChanged;
-            if (e.NewValue is BookshelfViewModel model) model.PlaceChanged += OnPlaceChanged;
+            if (e.OldValue is BookshelfViewModel old) { old.PlaceChanged -= OnPlaceChanged; old.PropertyChanged -= OnModelChanged; }
+            if (e.NewValue is not BookshelfViewModel model) return;
+            model.PlaceChanged += OnPlaceChanged;
+            model.PropertyChanged += OnModelChanged;
+            Resize(model.CoverScale);
         };
     }
 
@@ -49,7 +55,33 @@ public partial class BookshelfView : UserControl
 
     private void OnShelfResized(object sender, SizeChangedEventArgs e)
     {
-        if (DataContext is BookshelfViewModel model && e.WidthChanged) model.Columns = Math.Max(1, (int)((e.NewSize.Width - Side) / CellWidth));
+        if (e.WidthChanged) CountColumns(e.NewSize.Width);
+    }
+
+    private void CountColumns(double width)
+    {
+        if (DataContext is BookshelfViewModel model && width > 0) model.Columns = Math.Max(1, (int)((width - Side) / _cellWidth));
+    }
+
+    private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(BookshelfViewModel.CoverScale)) Resize(Model.CoverScale);
+    }
+
+    /// <summary>표지와 선반의 크기를 정한다(R111). 글자 크기는 그대로 둔다.</summary>
+    private void Resize(double scale)
+    {
+        var (width, height) = (112 * scale, 150 * scale);
+        Resources["ShelfCoverWidth"] = width;
+        Resources["ShelfCoverHeight"] = height;
+        Resources["ShelfBlankWidth"] = 100 * scale;
+        Resources["ShelfBlankHeight"] = 142 * scale;
+        Resources["ShelfBlankText"] = 110 * scale;
+        Resources["ShelfCellWidth"] = _cellWidth = width + 20;
+        Resources["ShelfSlotHeight"] = height + 8;
+        Resources["ShelfPlankTop"] = new Thickness(0, height + 5, 0, 0);
+        Resources["ShelfRowHeight"] = height + 92; // 표지 아래의 선반, 제목 두 줄, 저자 한 줄
+        CountColumns(Shelves.ActualWidth);
     }
 
     private void OnRowLoaded(object sender, RoutedEventArgs e)

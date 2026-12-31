@@ -267,6 +267,82 @@ public sealed class BookshelfTests : IDisposable
         Assert.Equal(before, Files());
     }
 
+    // ── 시리즈 풀기 (R110) ──
+
+    [Fact]
+    public async Task Unbound_series_becomes_separate_books_that_stay_apart()
+    {
+        Book("books/소설/판타지/기타/용의 숲/용의 숲 1.epub", "용의 숲 1");
+        Book("books/소설/판타지/기타/용의 숲/용의 숲 2.epub", "용의 숲 2");
+        _temp.Write("books/소설/판타지/기타/용의 숲/용의 숲 2.pdf", SampleBooks.Pdf(60));
+        Book("books/소설/판타지/용의 숲/용의 숲 3.epub", "용의 숲 3"); // 옛 2단계 폴더
+        Book("books/소설/판타지/기타/용의 숲 1.epub", "이름만 같은 책", author: "이두리");
+        var (before, all) = (Files(), await Read());
+        var corrections = new CorrectionStore(_temp.At("data"));
+
+        var books = ShelfMove.ToUnbind([.. all.Where(x => x.Series == "용의 숲")], all);
+        Assert.Equal(4, books.Count);
+        var plan = ShelfMove.Unbind(new MovePlanner(new ContentComparer()), TargetLibrary.Read(_temp.At("books"), null, Ct), books);
+        Assert.Equal(before, Files()); // 계획만으로는 옮기지 않는다.
+        ShelfMove.RememberUnbound(corrections, books);
+        var job = Runner().Run(Runner().Create(plan, false, true), new RunControl(), null);
+        Assert.Equal(4, job.Done);
+        // 장르는 그대로이고, 이름이 겹치면 덮어쓰지 않고 번호를 붙인다.
+        Assert.Equal(new[] { "용의 숲 1 [2].epub", "용의 숲 1.epub", "용의 숲 2.epub", "용의 숲 2.pdf", "용의 숲 3.epub" }.Select(x => "소설/판타지/기타/" + x).Order(StringComparer.Ordinal), Files());
+        Assert.False(Directory.Exists(_temp.At("books/소설/판타지/기타/용의 숲")));
+        all = await Read();
+        Assert.All(all, x => Assert.Equal(("소설", "판타지", ""), (x.Genre, x.SubGenre, x.Series)));
+
+        // 다시 분류해도 묶이지 않고 장르도 그대로다.
+        var items = all.SelectMany(x => x.Files).Where(x => x.Title.StartsWith("용의 숲", StringComparison.Ordinal)).Select(x => new BookItem(x.File, new ShelfLocation("소설", "판타지", null), @"소설\판타지\기타")).ToList();
+        Assert.Equal(4, items.Count);
+        Assert.All(SeriesGrouper.Group(items, corrections.FindSeriesEdits(items, Ct)).Groups, x => Assert.Null(x.Name));
+        Assert.All(corrections.Find(items, Ct).Values, x => Assert.Equal(("소설", "판타지"), (x.Genre, x.SubGenre)));
+        Assert.Equal(4, corrections.Find(items, Ct).Count);
+
+        Assert.Equal(4, Runner().Undo(job.Id, new RunControl(), null).Undone);
+        Assert.Equal(before, Files());
+    }
+
+    [Fact]
+    public async Task Only_the_chosen_volume_leaves_the_series_with_all_its_formats()
+    {
+        foreach (var x in new[] { "용의 숲 1", "용의 숲 2", "용의 숲 3" }) Book($"books/소설/판타지/기타/용의 숲/{x}.epub", x);
+        _temp.Write("books/소설/판타지/기타/용의 숲/용의 숲 2.pdf", SampleBooks.Pdf(60));
+        Book("books/소설/판타지/기타/다른 책.epub", "다른 책");
+        var all = await Read();
+        var corrections = new CorrectionStore(_temp.At("data"));
+        corrections.Save(ShelfMove.Groups([.. all.Where(x => x.Series.Length > 0)]), "소설", "판타지");
+
+        // 시리즈가 아닌 책은 함께 골라도 풀 것이 없다.
+        var books = ShelfMove.ToUnbind([.. all.Where(x => x.Title == "다른 책" || x is { Title: "용의 숲 2", Format: "EPUB" })], all);
+        Assert.Equal(["용의 숲 2 (EPUB)", "용의 숲 2 (PDF)"], books.Select(x => x.TitleWithFormat));
+        ShelfMove.RememberUnbound(corrections, books);
+        var plan = ShelfMove.Unbind(new MovePlanner(new ContentComparer()), TargetLibrary.Read(_temp.At("books"), null, Ct), books);
+        Assert.Equal(2, Runner().Run(Runner().Create(plan, false, true), new RunControl(), null).Done);
+        Assert.Equal(["용의 숲 1", "용의 숲 3"], (await Read()).Where(x => x.Series == "용의 숲").Select(x => x.Title));
+
+        // 남은 시리즈에 새 권이 들어오면 전처럼 시리즈의 장르를 따른다.
+        Book("new/용의 숲 4.epub", "용의 숲 4");
+        var scan = await new BookScanner(new MetadataService()).ScanAsync(new ScanOptions { Source = _temp.At("new") }, null, null, Ct);
+        Assert.Equal("소설", Assert.Single(corrections.Find([new BookItem(scan.Books.Single())], Ct).Values).Genre);
+    }
+
+    [Fact]
+    public async Task Books_grouped_only_by_name_are_unbound_without_moving()
+    {
+        Book("books/받은 책/용의 숲 1.epub", "용의 숲 1", "판타지");
+        Book("books/받은 책/용의 숲 2.epub", "용의 숲 2", "판타지");
+        var (before, all) = (Files(), await Read());
+        Assert.All(all, x => Assert.Equal("용의 숲", x.Series));
+        var books = ShelfMove.ToUnbind(all, all);
+        Assert.DoesNotContain(books, ShelfMove.IsInSeriesFolder);
+        Assert.Empty(ShelfMove.Unbind(new MovePlanner(new ContentComparer()), TargetLibrary.Read(_temp.At("books"), null, Ct), books).Moves);
+        ShelfMove.RememberUnbound(new CorrectionStore(_temp.At("data")), books);
+        Assert.All(await Read(), x => Assert.Equal("", x.Series));
+        Assert.Equal(before, Files());
+    }
+
     [Fact]
     public async Task Volumes_can_be_told_apart_without_book_information()
     {
@@ -302,6 +378,26 @@ public sealed class BookshelfTests : IDisposable
         Assert.Equal(["소설 용의 숲 2 1", "소설 용의 숲 2 1"], Tiles([.. all.Where(x => x is { Genre: "소설", Title: "용의 숲 2" })], ""));
         // 한 칸에 모은 책과 함께 옮기는 책이 같다.
         foreach (var stack in Bookshelf.Stack(all, "").Where(x => x.Count > 1)) Assert.Equal(stack, ShelfMove.WithSeries([stack[0]], all));
+    }
+
+    [Fact]
+    public async Task Shelves_can_be_sorted_without_splitting_a_series()
+    {
+        foreach (var x in new[] { "용의 숲 1", "용의 숲 2", "용의 숲 3" }) Book($"books/소설/판타지/기타/용의 숲/{x}.epub", x, author: "나");
+        Book("books/소설/판타지/기타/가.epub", "가", author: "다");
+        Book("books/소설/판타지/기타/하.epub", "하", author: "가");
+        Book("books/소설/판타지/기타/마.epub", "마", author: "");
+        Book("books/역사/기타/옛날.epub", "옛날", author: "라");
+        var all = await Read();
+        string[] Titles(ShelfOrder order, params (string Title, int Day)[] times) =>
+            [.. Bookshelf.Sort(all, order, x => times.Where(y => y.Title == x.Title).Select(y => new DateTime(2026, 1, y.Day)).FirstOrDefault()).Select(x => x.Title)];
+
+        Assert.Equal(["가", "마", "용의 숲 1", "용의 숲 2", "용의 숲 3", "하", "옛날"], Titles(ShelfOrder.Title));
+        Assert.Equal(["하", "용의 숲 1", "용의 숲 2", "용의 숲 3", "가", "마", "옛날"], Titles(ShelfOrder.Author)); // 저자를 모르는 책은 뒤에 둔다.
+        // 시리즈는 가장 최근 권의 때를 따르고 권 순서는 그대로다. 가장 최근의 책이 있는 선반이 앞에 온다.
+        Assert.Equal(["옛날", "용의 숲 1", "용의 숲 2", "용의 숲 3", "하", "가", "마"], Titles(ShelfOrder.Read, ("옛날", 9), ("용의 숲 2", 5), ("하", 3)));
+        Assert.Equal(["하", "가", "용의 숲 1", "용의 숲 2", "용의 숲 3", "마", "옛날"], Titles(ShelfOrder.Added, ("하", 9), ("가", 8), ("용의 숲 1", 7), ("마", 2), ("옛날", 1)));
+        Assert.Equal(4, Bookshelf.Stack(Bookshelf.Sort([.. all.Where(x => x.Genre == "소설")], ShelfOrder.Added, _ => default), "").Count);
     }
 
     [Theory]

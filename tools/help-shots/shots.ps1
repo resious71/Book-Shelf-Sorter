@@ -85,7 +85,7 @@ function Do-Run{
 }
 function Do-Shelf{
  Tab $root '책장';$t=[Diagnostics.Stopwatch]::StartNew();while(-not (In $root Button '삼국지 시리즈 6권') -and $t.Elapsed.TotalSeconds -lt 20){Start-Sleep -Milliseconds 300};Start-Sleep 2
- Snap 'shelf' $root @((B '책장 폴더 고르기'),(In $root List '장르 탭'),(In $root Tree '책장 폴더'),(In $root Edit '책장 검색'),(B '삼국지 시리즈 6권'),(B '책 정보 고정'))
+ Snap 'shelf' $root @((B '책장 폴더 고르기'),(In $root List '장르 탭'),(In $root Tree '책장 폴더'),(In $root Edit '책장 검색'),(B '삼국지 시리즈 6권'),(B '책 정보 고정'),(In $root ComboBox '책장 정렬'))
  Press $root '삼국지 시리즈 6권';Start-Sleep 1;Snap 'shelf-stack' $root @((B '상위 폴더'),(B '삼국지 1권'))
  Press $root '삼국지 1권';Combo $root '옮길 장르' '만화';Combo $root '옮길 서브 장르' '교양·역사만화'
  Snap 'shelf-move' $root @((B '삼국지 1권'),@((In $root ComboBox '옮길 장르'),(In $root ComboBox '옮길 서브 장르'),(In $root ComboBox '옮길 세부 장르')),(B '이 분류로 이동'))
@@ -121,7 +121,8 @@ function Do-Desk{
  Press $root '책에서 찾기';Type-In $root '찾을 글' '작은 불빛';Press $root '찾기 시작';Start-Sleep 2;Pick ((In $root List '찾은 곳').FindAll('Descendants',(Cond ControlType $CT::ListItem))[1]);Start-Sleep 1
  Snap 'desk-search' $root @((In $root Edit '찾을 글'),(In $root List '찾은 곳'),(B '읽던 곳으로 돌아가기'))
  Press $root '책 덮기';Start-Sleep 1
- Snap 'desk' $root @(@((In $root TabItem '읽는 중'),(In $root TabItem '독서 통계')),(B '등대섬 이야기 이어 읽기'),(B '등대섬 이야기 다 읽음으로 바꾸기'))
+ Combo $root '하루 목표' '하루 30분';Combo $root '한 해 목표' '한 해 24권';Start-Sleep 1
+ Snap 'desk' $root @(@((In $root TabItem '읽는 중'),(In $root TabItem '독서 통계')),(B '등대섬 이야기 이어 읽기'),(B '등대섬 이야기 다 읽음으로 바꾸기'),@((In $root ComboBox '하루 목표'),(In $root ComboBox '한 해 목표')))
  Tab $root '읽은 이력';Start-Sleep 1;Pick ((In $root DataGrid '읽은 이력').FindFirst('Descendants',(Cond ControlType $CT::DataItem)));Start-Sleep 1
  Snap 'desk-history' $root @((In $root DataGrid '읽은 이력'),(@(In $root Text '날짜별 기록')+@($root.FindAll('Descendants',(Cond ControlType $CT::Text))|?{$_.Current.Name -match '% → '})),(B '기록 지우기'))
  Tab $root '독서 통계';Start-Sleep 1;$range=In $root List '통계 기간'

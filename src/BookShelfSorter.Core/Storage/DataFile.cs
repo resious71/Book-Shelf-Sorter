@@ -51,6 +51,8 @@ internal sealed class DataFile
             progress REAL NOT NULL, text TEXT NOT NULL, memo TEXT NOT NULL, color TEXT NOT NULL, saved INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS reading_days(
             book INTEGER NOT NULL, day TEXT NOT NULL, seconds INTEGER NOT NULL, first REAL NOT NULL, last REAL NOT NULL, PRIMARY KEY(book, day)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS cover_turns(
+            name TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL, turns INTEGER NOT NULL, PRIMARY KEY(name, size, modified)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS reading_marks_book ON reading_marks(book);
         CREATE INDEX IF NOT EXISTS job_items_job ON job_items(job, seq);
         CREATE INDEX IF NOT EXISTS job_folders_job ON job_folders(job);

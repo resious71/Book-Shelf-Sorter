@@ -1,7 +1,7 @@
 # BookDen 설계안
 
 - 상태: **승인됨** (2026-12-25, D1~D4 모두 추천안대로)
-- 기준: [REQUIREMENTS.md](REQUIREMENTS.md) R1~R106, [GENRES.md](GENRES.md)
+- 기준: [REQUIREMENTS.md](REQUIREMENTS.md) R1~R113, [GENRES.md](GENRES.md)
 - 외부 서비스와 가격은 2026-12-25에 확인했다. "추정"으로 표시한 값은 측정하거나 공식 확인한 값이 아니다.
 
 ## 1. 결정 사항
@@ -404,6 +404,11 @@ winget install Microsoft.DotNet.SDK.10
 | R106 | Online(`OnlineStage.DetailChanged`), Progress | 진행 상태 | 완료 후 추가 |
 | R107 | - | 독서대(`ReadingDeskView`) | 완료 후 추가 |
 | R108 | Reading(`ReadingStatistics`) | 독서대(`ReadingStatsView`) | 완료 후 추가 |
+| R109 | Storage(`CoverTurnStore`) | 책장, 두 분류 탭, 통계의 책 정보 | 완료 후 추가 |
+| R110 | Library(`ShelfMove.ToUnbind`, `Unbind`, `RememberUnbound`) | 책장 | 완료 후 추가 |
+| R111 | Storage(`AppSettings.ShelfCovers`) | 설정(일반), 책장(`BookshelfView.Resize`) | 완료 후 추가 |
+| R112 | Library(`Bookshelf.Sort`), Storage(`AppSettings.ShelfOrder`) | 책장 | 완료 후 추가 |
+| R113 | Reading(`ReadingGoal`), Storage(`AppSettings`) | 독서대 첫 화면 | 완료 후 추가 |
 
 ## 12. 남은 위험
 

@@ -69,7 +69,7 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="ShelfBook" TargetType="Button">
-            <Setter Property="Width" Value="132" />
+            <Setter Property="Width" Value="{DynamicResource ShelfCellWidth}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -77,22 +77,22 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <StackPanel Background="Transparent">
-                            <Grid Height="158">
+                            <Grid Height="{DynamicResource ShelfSlotHeight}">
                                 <Border x:Name="Ring" VerticalAlignment="Bottom" HorizontalAlignment="Center" BorderThickness="3" CornerRadius="6" BorderBrush="Transparent">
-                                    <Grid MaxHeight="150">
+                                    <Grid MaxHeight="{DynamicResource ShelfCoverHeight}">
                                         <!-- 모아 둔 시리즈의 뒤쪽 책 (R94) -->
                                         <Grid Visibility="{Binding IsSeries, Mode=OneTime, Converter={StaticResource VisibleIfTrue}}">
                                             <Border CornerRadius="3,6,6,3" BorderThickness="1" Margin="12,0,-10,9" Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}" />
                                             <Border CornerRadius="3,6,6,3" BorderThickness="1" Margin="6,0,-5,4" Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}" />
                                         </Grid>
-                                        <Border Style="{StaticResource BlankCover}" Tag="{Binding Tone}" Width="100" Height="142">
+                                        <Border Style="{StaticResource BlankCover}" Tag="{Binding Tone}" Width="{DynamicResource ShelfBlankWidth}" Height="{DynamicResource ShelfBlankHeight}">
                                             <Border.Visibility><Binding Path="Cover" Converter="{StaticResource HiddenIfPresent}" /></Border.Visibility>
                                             <Grid>
                                                 <Border Width="7" HorizontalAlignment="Left" Background="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=Border, AncestorLevel=2}}" />
-                                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" FontSize="12.5" FontWeight="SemiBold" Margin="13,10,7,10" VerticalAlignment="Center" MaxHeight="110" />
+                                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" FontSize="13" FontWeight="SemiBold" Margin="13,10,7,10" VerticalAlignment="Center" MaxHeight="{DynamicResource ShelfBlankText}" />
                                             </Grid>
                                         </Border>
-                                        <Image Source="{Binding Cover}" Stretch="Uniform" MaxWidth="112" MaxHeight="150" VerticalAlignment="Bottom" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <Image Source="{Binding Cover}" Stretch="Uniform" MaxWidth="{DynamicResource ShelfCoverWidth}" MaxHeight="{DynamicResource ShelfCoverHeight}" VerticalAlignment="Bottom" RenderOptions.BitmapScalingMode="HighQuality" />
                                         <ContentControl Content="{Binding SeriesBadge, Mode=OneTime}" ContentTemplate="{StaticResource FormatBadge}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,5,0,0"
                                                         Visibility="{Binding SeriesBadge, Mode=OneTime, Converter={StaticResource VisibleIfPresent}}" />
                                         <ItemsControl ItemsSource="{Binding Formats}" ItemTemplate="{StaticResource FormatBadge}" Focusable="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,5,0" />
@@ -103,8 +103,8 @@
                                     </Grid>
                                 </Border>
                             </Grid>
-                            <TextBlock Text="{Binding Title}" Margin="7,22,7,0" FontSize="12.5" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" MaxHeight="36" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                            <TextBlock Text="{Binding Authors}" Margin="7,2,7,0" FontSize="11.5" TextTrimming="CharacterEllipsis" TextAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Text="{Binding Title}" Margin="5,22,5,0" FontSize="14" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" MaxHeight="40" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <TextBlock Text="{Binding Authors}" Margin="5,2,5,0" FontSize="12" TextTrimming="CharacterEllipsis" TextAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -160,15 +160,19 @@
                     <TextBlock Text="{Binding Folder}" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TargetInk}" ToolTip="{Binding Folder}" AutomationProperties.AutomationId="ShelfFolder" />
                 </DockPanel>
             </Border>
-            <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,12,0,0" ItemContainerStyle="{StaticResource ShelfChip}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="장르 탭">
-                <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Count, Mode=OneWay, StringFormat=N0}" FontSize="12" /></TextBlock>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+            <DockPanel Margin="0,12,0,0">
+                <ComboBox DockPanel.Dock="Right" Width="140" Margin="12,0,0,0" VerticalAlignment="Top" ItemsSource="{Binding Orders}" DisplayMemberPath="Name" SelectedValuePath="Order" SelectedValue="{Binding Order}"
+                          Visibility="{Binding HasBooks, Converter={StaticResource VisibleIfTrue}}" ToolTip="선반마다 책을 꽂는 순서입니다. 최근 순서는 가장 최근의 책이 있는 선반부터 보여줍니다." AutomationProperties.Name="책장 정렬" />
+                <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" Background="Transparent" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource ShelfChip}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="장르 탭">
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Count, Mode=OneWay, StringFormat=N0}" FontSize="12" /></TextBlock>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Style="{StaticResource OptionalHint}" Margin="2,4,0,0" AutomationProperties.AutomationId="ShelfMessage" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
 
@@ -234,6 +238,8 @@
                         <ui:TextBox DockPanel.Dock="Right" Width="250" Margin="10,0,0,0" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="{Binding SearchHint}" Icon="{ui:SymbolIcon Search24}"
                                     ToolTip="제목, 저자, 시리즈, 장르, 형식, 파일명으로 찾습니다. 고른 폴더 안에서 찾습니다." AutomationProperties.Name="책장 검색" />
                         <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" VerticalAlignment="Center" Margin="10,0,0,0" AutomationProperties.AutomationId="ShelfCount" />
+                        <ui:Button DockPanel.Dock="Right" Content="시리즈 풀기" Icon="{ui:SymbolIcon LinkDismiss24}" Margin="10,0,0,0" Command="{Binding UnbindOpenedCommand}" Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}"
+                                   Visibility="{Binding CanShowUnbindAll, Converter={StaticResource VisibleIfTrue}}" ToolTip="이 시리즈의 모든 권을 시리즈 폴더에서 꺼내 한 권씩 따로 둡니다. 옮길 위치를 보여주고 한 번 더 묻습니다." AutomationProperties.Name="펼친 시리즈 풀기" />
                         <TextBlock Text="{Binding Place}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Place}" AutomationProperties.AutomationId="ShelfPlace" />
                     </DockPanel>
                     <Grid SizeChanged="OnShelfResized">
@@ -271,8 +277,8 @@
                                             <TextBlock Text="{Binding Count, StringFormat={}{0:N0}권}" Style="{StaticResource Hint}" Margin="9,0,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
                                         <!-- 책이 꽂힌 선반 -->
-                                        <Grid Height="232" Visibility="{Binding Header, Converter={StaticResource HiddenIfPresent}}">
-                                            <Border VerticalAlignment="Top" Margin="0,155,0,0" Height="14" CornerRadius="2" Background="{DynamicResource ShelfPlank}" BorderBrush="{DynamicResource ShelfEdge}" BorderThickness="0,0,0,4" />
+                                        <Grid Height="{DynamicResource ShelfRowHeight}" Visibility="{Binding Header, Converter={StaticResource HiddenIfPresent}}">
+                                            <Border VerticalAlignment="Top" Margin="{DynamicResource ShelfPlankTop}" Height="14" CornerRadius="2" Background="{DynamicResource ShelfPlank}" BorderBrush="{DynamicResource ShelfEdge}" BorderThickness="0,0,0,4" />
                                             <ItemsControl ItemsSource="{Binding Cells}" Focusable="False">
                                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
@@ -311,13 +317,31 @@
                     </UniformGrid>
                     <ui:Button DockPanel.Dock="Bottom" Content="{Binding RemoveText}" Icon="{ui:SymbolIcon Delete24}" HorizontalAlignment="Stretch" Margin="0,8,0,0" Command="{Binding RemoveCommand}"
                                ToolTip="고른 책의 파일을 한 번 더 물은 뒤 휴지통으로 보냅니다. 시리즈를 펼쳐 고르면 고른 권만 지웁니다. Delete 키를 눌러도 됩니다." AutomationProperties.Name="책장 책 삭제" />
-                    <UniformGrid DockPanel.Dock="Bottom" Rows="1" Margin="0,8,-6,0">
-                        <ui:Button Content="시리즈로 묶기" HorizontalAlignment="Stretch" Margin="0,0,6,0" Padding="4,5,4,6" Command="{Binding MakeSeriesCommand}"
+                    <UniformGrid DockPanel.Dock="Bottom" Margin="0,8,-6,-6">
+                        <UniformGrid.Style>
+                            <Style TargetType="UniformGrid">
+                                <Setter Property="Rows" Value="1" />
+                                <Style.Triggers>
+                                    <!-- 단추가 셋이면 글자가 잘리므로 두 줄로 놓는다. -->
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding HasMany}" Value="True" />
+                                            <Condition Binding="{Binding HasSeriesChosen}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Rows" Value="2" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </UniformGrid.Style>
+                        <ui:Button Content="시리즈로 묶기" HorizontalAlignment="Stretch" Margin="0,0,6,6" Padding="4,5,4,6" Command="{Binding MakeSeriesCommand}"
                                    Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}" Visibility="{Binding HasMany, Converter={StaticResource VisibleIfTrue}}"
                                    ToolTip="고른 책을 새 시리즈 폴더 하나로 옮깁니다. 이름과 위치를 확인한 뒤 옮깁니다." AutomationProperties.Name="책장 시리즈로 묶기" />
-                        <ui:Button Content="시리즈에 추가" HorizontalAlignment="Stretch" Margin="0,0,6,0" Padding="4,5,4,6" Command="{Binding AddToSeriesCommand}"
+                        <ui:Button Content="시리즈에 추가" HorizontalAlignment="Stretch" Margin="0,0,6,6" Padding="4,5,4,6" Command="{Binding AddToSeriesCommand}"
                                    Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}"
                                    ToolTip="고른 책을 이미 있는 시리즈에 넣습니다. 시리즈를 고르고 위치를 확인한 뒤 옮깁니다." AutomationProperties.Name="책장 시리즈에 추가" />
+                        <ui:Button Content="시리즈 풀기" HorizontalAlignment="Stretch" Margin="0,0,6,6" Padding="4,5,4,6" Command="{Binding UnbindSeriesCommand}"
+                                   Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}" Visibility="{Binding HasSeriesChosen, Converter={StaticResource VisibleIfTrue}}"
+                                   ToolTip="고른 책을 시리즈 폴더에서 꺼내 한 권씩 따로 둡니다. 옮길 위치를 보여주고 한 번 더 묻습니다." AutomationProperties.Name="책장 시리즈 풀기" />
                     </UniformGrid>
                     <!-- 다른 분류로 이동 (R83) -->
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -335,9 +359,13 @@
                         <StackPanel>
                             <TextBlock Text="{Binding Selected.Title}" Style="{StaticResource Heading}" TextWrapping="Wrap" AutomationProperties.AutomationId="ShelfTitle" />
                             <TextBlock Text="{Binding Selected.Authors}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                            <ItemsControl ItemsSource="{Binding Selected.Badges}" ItemTemplate="{StaticResource FormatBadge}" Focusable="False" Margin="0,6,0,10">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            </ItemsControl>
+                            <DockPanel Margin="0,6,0,10">
+                                <ui:Button Content="90도 회전" Icon="{ui:SymbolIcon ArrowRotateClockwise24}" Padding="10,4" DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding TurnCoverCommand}"
+                                       Visibility="{Binding Cover, Converter={StaticResource VisibleIfPresent}}" ToolTip="표지가 누워 있으면 오른쪽으로 90도 돌립니다. 책 파일은 바뀌지 않습니다." AutomationProperties.Name="책장 표지 90도 회전" />
+                                <ItemsControl ItemsSource="{Binding Selected.Badges}" ItemTemplate="{StaticResource FormatBadge}" Focusable="False" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </DockPanel>
                             <Image Source="{Binding Cover}" Stretch="Uniform" MaxHeight="230" HorizontalAlignment="Center" Margin="0,0,0,12" AutomationProperties.Name="표지" />
                             <StackPanel DataContext="{Binding Selected.Book}">
                                 <Border Style="{StaticResource Pill}" Tag="Target" CornerRadius="8" Padding="12,6,12,8" HorizontalAlignment="Stretch">

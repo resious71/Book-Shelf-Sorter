@@ -34,6 +34,7 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
         EngineFolder = Path.Combine(dataDirectory, "WebView");
         Prefs = main.Settings.Reader;
         Stats = new ReadingStatsViewModel(main);
+        Goal = new ReadingGoalViewModel(main);
         _clock.Tick += (_, _) => CountTime();
         _saving.Tick += (_, _) => SavePlace();
         string[] wanted = ["맑은 고딕", "바탕", "돋움", "굴림", "궁서", "나눔고딕", "나눔명조", "나눔바른고딕", "나눔스퀘어", "KoPubWorld바탕체 Light", "KoPubWorld돋움체 Light", "KoPub바탕체 Light", "KoPub돋움체 Light", "본고딕", "본명조", "Noto Sans KR", "Noto Serif KR", "리디바탕", "마루 부리", "Pretendard"];
@@ -55,6 +56,8 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
     public IReadOnlyList<ReadingCard> Chosen { get; set; } = [];
     /// <summary>독서 통계(R108).</summary>
     public ReadingStatsViewModel Stats { get; }
+    /// <summary>독서 목표(R113).</summary>
+    public ReadingGoalViewModel Goal { get; }
 
     public void OnShown()
     {
@@ -73,6 +76,7 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
             Reading = [.. cards.Where(x => x.Book.IsReading)];
             Selected = cards.FirstOrDefault(x => x.Book.Id == selected);
             Stats.Show(log);
+            Goal.Show(log);
             var finished = cards.Count(x => x.Finished is { } day && day >= month);
             Summary = cards.Count == 0 ? "" : $"읽는 중 {Reading.Count:N0}권 · 다 읽은 책 {cards.Count(x => x.Finished is not null):N0}권 · 이번 달에 {(time > TimeSpan.Zero ? ReadingCard.FormatTime(time) : "0분")} 읽고 {finished:N0}권을 끝냈습니다";
         }

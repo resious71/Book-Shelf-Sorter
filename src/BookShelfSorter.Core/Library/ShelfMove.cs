@@ -1,6 +1,7 @@
 using BookShelfSorter.Core.Classification;
 using BookShelfSorter.Core.Planning;
 using BookShelfSorter.Core.Scanning;
+using BookShelfSorter.Core.Storage;
 
 namespace BookShelfSorter.Core.Library;
 
@@ -94,12 +95,39 @@ public static class ShelfMove
         return [.. all.Where(x => x.Series.Length > 0 && genres.Any(y => y.Name == x.Genre)).GroupBy(x => x.SeriesKey).Where(x => !own.Contains(x.Key)).Select(x =>
         {
             var first = x.First();
-            return new ShelfSeries(first.Series, first.Genre, first.SubGenre is "" or GenreCatalog.Other ? null : first.SubGenre.Replace(" › ", GenreCatalog.Separator.ToString()), [.. x]);
+            return new ShelfSeries(first.Series, first.Genre, SubGenreOf(first), [.. x]);
         }).OrderBy(x => x.Name, StringComparer.CurrentCulture).ThenBy(x => x.Place, StringComparer.CurrentCulture)];
     }
 
     /// <summary>시리즈에 책을 더한 모습(R93). 시리즈의 원래 권도 함께 넘겨, 옛 2단계 폴더에 있던 권과 나뉘지 않게 한다.</summary>
     public static IReadOnlyList<ShelfBook> AddTo(ShelfSeries series, IReadOnlyList<ShelfBook> books) => Bind([.. books, .. series.Books], series.Name, series.Genre, series.SubGenre);
+
+    /// <summary>화면에 보이는 '서브 장르 › 세부 장르'를 저장하는 모양으로 바꾼다. '기타'이면 null.</summary>
+    private static string? SubGenreOf(ShelfBook book) => book.SubGenre is "" or GenreCatalog.Other ? null : book.SubGenre.Replace(" › ", GenreCatalog.Separator.ToString());
+
+    // ── 시리즈 풀기 (R110) ──
+
+    /// <summary>시리즈에서 풀 책. 고른 권과, 같은 권의 다른 형식이다.</summary>
+    public static IReadOnlyList<ShelfBook> ToUnbind(IReadOnlyList<ShelfBook> chosen, IReadOnlyList<ShelfBook> all)
+    {
+        var keys = chosen.Where(x => x.Series.Length > 0).Select(x => (x.SeriesKey, x.Main.Key)).ToHashSet();
+        return [.. all.Where(x => keys.Contains((x.SeriesKey, x.Main.Key)))];
+    }
+
+    /// <summary>시리즈 폴더에 있어, 풀려면 옮겨야 하는 책인지. 아니면 이름으로만 묶인 책이다.</summary>
+    public static bool IsInSeriesFolder(ShelfBook book) => book.Series.Length > 0 && book.Main.State == LibraryStats.Shelved;
+
+    /// <summary>시리즈 폴더의 책을 그 장르의 폴더로 꺼내는 계획. 장르는 바꾸지 않는다.</summary>
+    public static MovePlan Unbind(MovePlanner planner, TargetLibrary library, IReadOnlyList<ShelfBook> books) =>
+        planner.Relocate(library, books.Where(IsInSeriesFolder).SelectMany(x => x.Files.Select(y => (y.File, ShelfPath.For(x.Genre, SubGenreOf(x), null)))));
+
+    /// <summary>푼 책을 기억해, 재분류할 때 다시 묶이거나 다른 장르로 가지 않게 한다. 남은 권과 새 권이 따르는 시리즈의 장르는 그대로 둔다.</summary>
+    public static void RememberUnbound(CorrectionStore corrections, IReadOnlyList<ShelfBook> books)
+    {
+        static IReadOnlyList<BookItem> Items(IEnumerable<ShelfBook> books) => [.. books.SelectMany(x => x.Files).Select(x => new BookItem(x.File))];
+        foreach (var place in books.Where(IsInSeriesFolder).GroupBy(x => (x.Genre, Sub: SubGenreOf(x)))) corrections.Save([(Items(place), null)], place.Key.Genre, place.Key.Sub, keepSeries: true);
+        corrections.SaveSeries(Items(books), null, isRename: false);
+    }
 
     /// <summary>고른 장르를 기억할 책. 시리즈는 새 권에도 적용되게 묶어서 돌려준다.</summary>
     public static IReadOnlyList<(IReadOnlyList<BookItem> Books, string? SeriesName)> Groups(IReadOnlyList<ShelfBook> books) =>

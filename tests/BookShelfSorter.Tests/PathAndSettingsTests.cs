@@ -45,10 +45,13 @@ public sealed class PathAndSettingsTests : IDisposable
     public void Settings_survive_a_round_trip_and_keep_korean_readable()
     {
         var store = new SettingsStore(_temp.At("data"));
-        store.Save(new AppSettings { Source = "D:\\책", IncludeSubfolders = false, ExcludedFolders = ["D:\\책\\제외"] });
+        store.Save(new AppSettings { Source = "D:\\책", IncludeSubfolders = false, ExcludedFolders = ["D:\\책\\제외"], ShelfCovers = ShelfCoverSize.ExtraLarge, ShelfOrder = ShelfOrder.Read, ReadingGoalMinutes = 30, ReadingGoalBooks = 24 });
         var loaded = store.Load();
         Assert.Equal("D:\\책", loaded.Source);
         Assert.False(loaded.IncludeSubfolders);
+        Assert.Equal(ShelfCoverSize.ExtraLarge, loaded.ShelfCovers);
+        Assert.Equal((ShelfOrder.Read, 30, 24), (loaded.ShelfOrder, loaded.ReadingGoalMinutes, loaded.ReadingGoalBooks));
+        Assert.Equal(ShelfCoverSize.Normal, new AppSettings().ShelfCovers); // 처음에는 지금까지의 크기다.
         Assert.Equal(["D:\\책\\제외"], loaded.ExcludedFolders);
         Assert.Contains("책", File.ReadAllText(_temp.At("data/settings.json")));
     }

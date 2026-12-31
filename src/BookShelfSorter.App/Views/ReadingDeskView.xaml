@@ -119,6 +119,36 @@
                 <ui:Button DockPanel.Dock="Right" Content="기본 프로그램" Command="{Binding OpenOutsideCommand}" Margin="8,0,0,8" Visibility="{Binding CanOpenOutside, Converter={StaticResource VisibleIfTrue}}" AutomationProperties.Name="기본 프로그램으로 열기" />
                 <TextBlock Text="{Binding Message}" Style="{StaticResource ErrorText}" VerticalAlignment="Center" Margin="0,0,0,8" AutomationProperties.AutomationId="DeskMessage" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
+            <!-- 독서 목표 (R113) -->
+            <Grid DockPanel.Dock="Top" DataContext="{Binding Goal}" Margin="0,0,0,12">
+                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                <Border CornerRadius="8" BorderThickness="1" Padding="14,9,12,10" Background="{DynamicResource SourceFill}" BorderBrush="{DynamicResource SourceLine}">
+                    <StackPanel>
+                        <DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Width="130" Margin="10,0,0,0" ItemsSource="{Binding MinuteChoices}" DisplayMemberPath="Name" SelectedValuePath="Value" SelectedValue="{Binding Minutes}" AutomationProperties.Name="하루 목표" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="오늘 읽은 시간" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SourceInk}" />
+                                <TextBlock Text="{Binding DayText}" FontSize="17" FontWeight="SemiBold" AutomationProperties.AutomationId="DayText" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ProgressBar Value="{Binding DayProgress, Mode=OneWay}" Maximum="1" Height="6" Margin="0,7,0,5" AutomationProperties.Name="하루 목표 이룬 정도" />
+                        <TextBlock Text="{Binding DayNote}" Style="{StaticResource Hint}" FontSize="12" AutomationProperties.AutomationId="DayNote" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" CornerRadius="8" BorderThickness="1" Padding="14,9,12,10" Background="{DynamicResource TargetFill}" BorderBrush="{DynamicResource TargetLine}">
+                    <StackPanel>
+                        <DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Width="130" Margin="10,0,0,0" ItemsSource="{Binding BookChoices}" DisplayMemberPath="Name" SelectedValuePath="Value" SelectedValue="{Binding Books}" AutomationProperties.Name="한 해 목표" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding YearTitle}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TargetInk}" />
+                                <TextBlock Text="{Binding YearText}" FontSize="17" FontWeight="SemiBold" AutomationProperties.AutomationId="YearText" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ProgressBar Value="{Binding YearProgress, Mode=OneWay}" Maximum="1" Height="6" Margin="0,7,0,5" AutomationProperties.Name="한 해 목표 이룬 정도" />
+                        <TextBlock Text="{Binding YearNote}" Style="{StaticResource Hint}" FontSize="12" AutomationProperties.AutomationId="YearNote" />
+                    </StackPanel>
+                </Border>
+            </Grid>
             <TabControl Style="{StaticResource Pages}" ItemContainerStyle="{StaticResource DeskTab}" AutomationProperties.Name="독서대의 탭">
                 <TabItem Header="읽는 중" Tag="{x:Static ui:SymbolRegular.BookOpen24}">
                 <Grid>

@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using BookShelfSorter.Core.Metadata;
 using BookShelfSorter.Core.Models;
+using BookShelfSorter.Core.Storage;
 
 namespace BookShelfSorter.Tests;
 
@@ -41,6 +42,44 @@ public sealed class CoverTests : IDisposable
 
     private const string Page = "<item id=\"p\" href=\"text/p.xhtml\" media-type=\"application/xhtml+xml\"/>", Spine = "<spine><itemref idref=\"p\"/></spine>";
     private static byte[] Html(string body) => Encoding.UTF8.GetBytes($"<html><body>{body}</body></html>");
+
+    // ── 표지 돌리기 (R109) ──
+
+    private ScannedBook Book(string name, byte[] content)
+    {
+        var file = new FileInfo(_temp.Write(name, content));
+        return new ScannedBook { FullPath = file.FullName, Extension = file.Extension, Size = file.Length, LastWriteTimeUtc = file.LastWriteTimeUtc, Status = BookStatus.Ready };
+    }
+
+    [Fact]
+    public void Turned_cover_is_remembered_and_comes_back_after_four_turns()
+    {
+        var data = _temp.At("data");
+        var (book, other) = (Book("누운 책.epub", [1, 2, 3]), Book("다른 책.epub", [1, 2, 3, 4]));
+        Assert.Equal(0, new CoverTurnStore(data).Find(book));
+        Assert.False(Directory.Exists(data)); // 보기만 할 때는 아무것도 만들지 않는다.
+        foreach (var expected in new[] { 1, 2, 3, 0, 1 })
+        {
+            new CoverTurnStore(data).Turn(book);
+            Assert.Equal(expected, new CoverTurnStore(data).Find(book));
+        }
+        Assert.Equal(0, new CoverTurnStore(data).Find(other));
+        // 크기와 수정한 때가 우연히 같은 다른 책은 돌리지 않는다.
+        Assert.Equal(0, new CoverTurnStore(data).Find(book with { FullPath = _temp.At("누운 책 2.epub") }));
+    }
+
+    [Fact]
+    public void Turning_a_cover_does_not_change_the_book_and_follows_it_when_moved()
+    {
+        var store = new CoverTurnStore(_temp.At("data"));
+        var book = Book("누운 책.epub", [1, 2, 3]);
+        store.Turn(book);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(book.FullPath));
+        Assert.Equal(book.LastWriteTimeUtc, File.GetLastWriteTimeUtc(book.FullPath));
+        var moved = Path.Combine(Directory.CreateDirectory(_temp.At("소설")).FullName, "누운 책.epub");
+        File.Move(book.FullPath, moved);
+        Assert.Equal(1, store.Find(book with { FullPath = moved, LastWriteTimeUtc = File.GetLastWriteTimeUtc(moved) }));
+    }
 
     [Theory]
     [InlineData("<img alt='' src='../images/a%20b.png'/>")]

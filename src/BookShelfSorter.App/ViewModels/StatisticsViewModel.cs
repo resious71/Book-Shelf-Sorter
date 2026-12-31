@@ -7,6 +7,7 @@ using BookShelfSorter.Core.Models;
 using BookShelfSorter.Core.Planning;
 using BookShelfSorter.Core.Progress;
 using BookShelfSorter.Core.Scanning;
+using BookShelfSorter.Core.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -35,6 +36,10 @@ public sealed partial class StatisticsViewModel : ObservableObject
     {
         _main = main;
         _library = new LibraryStore(dataDirectory);
+        CoverImage.Turned += x =>
+        {
+            if (SelectedBook is { } book && CoverTurnStore.IsSame(book.File, x)) _ = LoadCoverAsync(book, isTurned: true);
+        };
         SelectedScreen = Screens[0];
         // 시뮬레이션에서 장르를 고치면 통계도 바로 바뀐다(R47).
         main.Simulation.PropertyChanged += (_, e) =>
@@ -81,7 +86,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
     [ObservableProperty] public partial string ListCount { get; set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedSize)), NotifyCanExecuteChangedFor(nameof(OpenFileCommand), nameof(OpenFolderCommand))] public partial StatBook? SelectedBook { get; set; }
     public string SelectedSize => SelectedBook is { } book ? $"{book.Format}  ·  {BookRow.FormatSize(book.Size)}" : "";
-    [ObservableProperty] public partial ImageSource? Cover { get; set; }
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(TurnCoverCommand))] public partial ImageSource? Cover { get; set; }
 
     // ── 화면 고르기 ──
 
@@ -397,15 +402,18 @@ public sealed partial class StatisticsViewModel : ObservableObject
 
     // ── 표지와 열기 (R61) ──
 
-    async partial void OnSelectedBookChanged(StatBook? value)
+    partial void OnSelectedBookChanged(StatBook? value) => _ = LoadCoverAsync(value);
+
+    /// <param name="isTurned">보고 있는 표지를 돌렸는지 여부. 새 그림이 나올 때까지 지금 그림을 둔다.</param>
+    private async Task LoadCoverAsync(StatBook? value, bool isTurned = false)
     {
         _coverLoad?.Cancel();
-        Cover = null;
+        if (!isTurned) Cover = null;
         if (value is null) return;
         var load = _coverLoad = new CancellationTokenSource();
         try
         {
-            await Task.Delay(120, load.Token);
+            if (!isTurned) await Task.Delay(120, load.Token);
             // 정리한 뒤에 클라우드로 올라간 파일은 열면 내려받게 되므로 다시 확인한다.
             var isReadable = await Task.Run(() => new FileInfo(value.File.FullPath) is { Exists: true } file && !BookScanner.IsCloudOnly(file.Attributes), load.Token);
             var image = isReadable ? await CoverImage.LoadAsync(value.File, load.Token) : null;
@@ -414,6 +422,15 @@ public sealed partial class StatisticsViewModel : ObservableObject
         catch (OperationCanceledException) { }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
+
+    /// <summary>누운 표지를 90도 돌린다(R109). 책 파일은 고치지 않는다.</summary>
+    [RelayCommand(CanExecute = nameof(CanTurnCover))]
+    private async Task TurnCoverAsync()
+    {
+        if (SelectedBook is { } book && await CoverImage.TurnAsync(book.File) is { Length: > 0 } problem) Message = problem;
+    }
+
+    private bool CanTurnCover => Cover is not null;
 
     private bool CanOpen => SelectedBook is not null;
 

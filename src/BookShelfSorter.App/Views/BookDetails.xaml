@@ -101,6 +101,8 @@
                                 <Grid>
                                     <ui:SymbolIcon Symbol="Book24" FontSize="34" Opacity="0.35" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Image Source="{Binding Cover}" Stretch="Uniform" AutomationProperties.Name="표지" />
+                                    <ui:Button Icon="{ui:SymbolIcon ArrowRotateClockwise24, FontSize=15}" Background="{DynamicResource ApplicationBackgroundBrush}" Padding="5" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,3,3" Command="{Binding TurnCoverCommand}"
+                                               Visibility="{Binding Cover, Converter={StaticResource VisibleIfPresent}}" ToolTip="표지가 누워 있으면 오른쪽으로 90도 돌립니다. 책 파일은 바뀌지 않습니다." AutomationProperties.Name="표지 90도 회전" />
                                 </Grid>
                             </Border>
                             <DockPanel Grid.Column="2">

@@ -56,6 +56,8 @@ public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : Observ
 {
     private const int MaxCoverVolumes = 3;
     private static readonly SemaphoreSlim Loading = new(3);
+    /// <summary>책장에 꽂은 표지를 읽는 너비. 표지를 크게 보면 흐려지지 않게 함께 키운다(R111).</summary>
+    public static int CoverWidth { get; set; } = CoverImage.Small;
     private CancellationTokenSource? _load;
     private bool _isChecked;
 
@@ -80,6 +82,8 @@ public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : Observ
     /// <summary>표지가 없는 책을 구분하는 색. 같은 책은 늘 같은 색이다.</summary>
     public string Tone => (Title.Sum(x => x) % 3) switch { 0 => "Source", 1 => "Target", _ => "Series" };
     [ObservableProperty] public partial ImageSource? Cover { get; set; }
+    /// <summary>표지를 읽은 파일. 표지를 돌릴 때 이 파일로 기억한다(R109).</summary>
+    public ScannedBook? CoverFile { get; private set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
     public bool IsVisible { get; private set; }
 
@@ -94,7 +98,7 @@ public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : Observ
             await Loading.WaitAsync(load.Token);
             try
             {
-                Cover = await ReadAsync(CoverImage.Small, load.Token);
+                Cover = await ReadAsync(CoverWidth, load.Token);
                 _isChecked = true;
             }
             finally { Loading.Release(); }
@@ -110,6 +114,13 @@ public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : Observ
         _load = null;
     }
 
+    /// <summary>돌린 표지로 바꾼다. 보이지 않는 책은 다음에 보일 때 읽는다.</summary>
+    public async Task RefreshAsync()
+    {
+        if (!IsVisible) Forget();
+        else if (await ReadAsync(CoverWidth, CancellationToken.None) is { } image) Cover = image;
+    }
+
     public void Forget()
     {
         Cover = null;
@@ -123,7 +134,11 @@ public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : Observ
         {
             try
             {
-                if (await Task.Run(() => IsReadable(file), ct) && await CoverImage.LoadAsync(file, ct, width) is { } image) return image;
+                if (await Task.Run(() => IsReadable(file), ct) && await CoverImage.LoadAsync(file, ct, width) is { } image)
+                {
+                    CoverFile = file;
+                    return image;
+                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }

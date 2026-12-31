@@ -8,6 +8,12 @@ using BookShelfSorter.Core.Reading;
 
 namespace BookShelfSorter.Core.Storage;
 
+/// <summary>책장의 표지 크기(R111).</summary>
+public enum ShelfCoverSize { Normal, Large, ExtraLarge }
+
+/// <summary>책장의 순서(R112).</summary>
+public enum ShelfOrder { Title, Author, Added, Read }
+
 public sealed record AppSettings
 {
     public const int MaxRecent = 10;
@@ -38,6 +44,13 @@ public sealed record AppSettings
     public string ShelfFolder { get; init; } = "";
     /// <summary>책장의 책 정보를 늘 띄워 둔다(R104).</summary>
     public bool PinShelfDetails { get; init; }
+    /// <summary>책장의 표지 크기(R111).</summary>
+    public ShelfCoverSize ShelfCovers { get; init; }
+    /// <summary>책장의 순서(R112).</summary>
+    public ShelfOrder ShelfOrder { get; init; }
+    /// <summary>하루에 읽을 시간(분)과 한 해에 다 읽을 권수(R113). 0이면 정하지 않은 것이다.</summary>
+    public int ReadingGoalMinutes { get; init; }
+    public int ReadingGoalBooks { get; init; }
     /// <summary>독서대의 보기 설정(R99).</summary>
     public ReaderSettings Reader { get; init; } = new();
     /// <summary>서비스별 하루 최대 조회 수. 적지 않은 서비스는 처음 값을 쓰고, 0이면 제한하지 않는다.</summary>
