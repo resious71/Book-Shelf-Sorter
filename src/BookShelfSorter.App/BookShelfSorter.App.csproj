@@ -2,9 +2,9 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
-    <AssemblyName>BookShelfSorter</AssemblyName>
+    <AssemblyName>BookDen</AssemblyName>
     <RootNamespace>BookShelfSorter.App</RootNamespace>
-    <AssemblyTitle>Book Shelf Sorter</AssemblyTitle>
+    <AssemblyTitle>BookDen</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
@@ -24,6 +24,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\app.png" />
     <Resource Include="Assets\Help\*" />
     <Resource Include="Assets\Reader\*" />
   </ItemGroup>

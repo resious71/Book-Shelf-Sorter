@@ -21,6 +21,9 @@ public sealed record ProviderInfo(OnlineProvider Id, string Name, string Purpose
     /// <summary>한국십진분류 번호를 주는 도서관인지 여부.</summary>
     public bool IsLibrary => Id is OnlineProvider.NationalLibrary or OnlineProvider.Data4Library;
 
+    /// <summary>진행 상태에 적는 짧은 이름.</summary>
+    public string ShortName => Name.Split(" (")[0];
+
     public static IReadOnlyList<ProviderInfo> All { get; } =
     [
         new(OnlineProvider.NationalLibrary, "국립중앙도서관", "한국 책을 먼저 찾습니다.", "https://www.nl.go.kr/NL/contents/N31101010000.do", 0,

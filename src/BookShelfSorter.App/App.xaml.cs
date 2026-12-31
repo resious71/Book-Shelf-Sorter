@@ -12,7 +12,7 @@ namespace BookShelfSorter.App;
 
 public partial class App : Application
 {
-    public const string ProductName = "Book Shelf Sorter";
+    public const string ProductName = "BookDen";
     private string _dataDirectory = SettingsStore.DefaultDirectory;
     private SingleInstance? _instance;
 

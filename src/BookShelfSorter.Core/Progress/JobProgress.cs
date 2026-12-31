@@ -7,6 +7,8 @@ public sealed record JobProgress(string Stage, int Done, int? Total, string? Cur
 {
     /// <summary>크기까지 헤아린 진행 비율(0~1). 없으면 개수로 계산한다.</summary>
     public double? Fraction { get; init; }
+    /// <summary>단계 안에서 지금 하는 일. 온라인 조회에서는 묻고 있는 서비스의 이름이다(R106).</summary>
+    public string Detail { get; init; } = "";
 }
 
 /// <summary>여러 스레드에서 보고해도 초당 10회까지만 전달하고, 남은 시간을 계산한다.</summary>
@@ -19,6 +21,8 @@ public sealed class ProgressReporter(IProgress<JobProgress>? target)
     private TimeSpan _stageStart;
     private string _stage = "";
     private int? _total;
+    private JobProgress? _last;
+    private string _detail = "";
 
     public void StartStage(string stage, int? total)
     {
@@ -28,7 +32,19 @@ public sealed class ProgressReporter(IProgress<JobProgress>? target)
             _total = total;
             _stageStart = _clock.Elapsed;
             _lastReport = _clock.ElapsedMilliseconds;
-            target?.Report(new JobProgress(stage, 0, total, null, null));
+            _detail = "";
+            target?.Report(_last = new JobProgress(stage, 0, total, null, null));
+        }
+    }
+
+    /// <summary>자주 바뀌지 않으므로 바뀔 때마다 바로 알린다.</summary>
+    public void SetDetail(string detail)
+    {
+        lock (_gate)
+        {
+            if (_detail == detail || _last is null) return;
+            _detail = detail;
+            target?.Report(_last = _last with { Detail = detail });
         }
     }
 
@@ -47,7 +63,7 @@ public sealed class ProgressReporter(IProgress<JobProgress>? target)
             if (now - _lastReport < IntervalMs && done != _total) return;
             _lastReport = now;
             var remaining = _total is { } total ? fraction is { } f ? EstimateRemaining(_clock.Elapsed - _stageStart, f) : EstimateRemaining(_clock.Elapsed - _stageStart, done, total) : null;
-            target.Report(new JobProgress(_stage, done, _total, currentFile, remaining) { Fraction = fraction });
+            target.Report(_last = new JobProgress(_stage, done, _total, currentFile, remaining) { Fraction = fraction, Detail = _detail });
         }
     }
 

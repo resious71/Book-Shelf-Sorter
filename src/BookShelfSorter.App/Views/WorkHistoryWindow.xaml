@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:views="clr-namespace:BookShelfSorter.App.Views"
-        Title="작업 기록 - Book Shelf Sorter" Width="1160" Height="720" MinWidth="820" MinHeight="460"
+        Title="작업 기록 - BookDen" Width="1160" Height="720" MinWidth="820" MinHeight="460"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ExtendsContentIntoTitleBar="True">
     <DockPanel>
         <ui:TitleBar DockPanel.Dock="Top" Title="작업 기록" ShowMinimize="False" />

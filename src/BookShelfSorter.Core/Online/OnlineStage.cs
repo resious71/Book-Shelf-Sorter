@@ -27,6 +27,20 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
     private const int MaxFailures = 3;
     private readonly Dictionary<OnlineProvider, Lane> _lanes = ProviderInfo.All.ToDictionary(x => x.Id, _ => new Lane());
     private readonly ConcurrentDictionary<BookItem, byte> _missed = new();
+    /// <summary>지금 묻고 있는 서비스. 함께 진행하는 조회마다 하나씩이다.</summary>
+    private readonly Dictionary<object, OnlineProvider> _asking = [];
+
+    public Action<string>? DetailChanged { get; set; }
+
+    private void ShowAsking(object lane, OnlineProvider? provider)
+    {
+        lock (_asking)
+        {
+            if (provider is { } id) _asking[lane] = id;
+            else _asking.Remove(lane);
+            DetailChanged?.Invoke(string.Join(", ", _asking.Values.Distinct().Order().Select(x => ProviderInfo.Of(x).ShortName)));
+        }
+    }
 
     private sealed class Lane
     {
@@ -44,6 +58,8 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
         public bool IsKorean { get; } = isbns.Count > 0
             ? isbns[0].StartsWith("97889", StringComparison.Ordinal) || isbns[0].StartsWith("97911", StringComparison.Ordinal)
             : target.Title.Any(x => x is >= '가' and <= '힣');
+        /// <summary>함께 진행하는 조회를 구분하는 이름.</summary>
+        public object Lane => IsKorean;
         /// <summary>조회했다면 찾았을 수도 있는 서비스가 남아 있다.</summary>
         public bool IsIncomplete;
     }
@@ -90,7 +106,9 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
     {
         using var session = store.Open();
         var unit = new Unit(target, [book], isbn is null ? [] : [isbn]);
-        var result = await FindAsync(unit, session, catalog, ct).ConfigureAwait(false);
+        StageResult? result;
+        try { result = await FindAsync(unit, session, catalog, ct, book).ConfigureAwait(false); }
+        finally { ShowAsking(book, null); }
         if (result?.Classification.Genre is not null) _missed.TryRemove(book, out _);
         else if (unit.IsIncomplete) _missed[book] = 0;
         return result;
@@ -104,6 +122,7 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
 
     private async Task RunLaneAsync(IEnumerable<Unit> units, OnlineStore.Session session, GenreCatalog catalog, Action<BookItem, StageResult?> done, CancellationToken ct)
     {
+        object? lane = null;
         foreach (var unit in units)
         {
             ct.ThrowIfCancellationRequested();
@@ -111,7 +130,9 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
             if (unit.IsIncomplete && result is null or { Classification.Genre: null })
                 foreach (var book in unit.Books) _missed[book] = 0;
             foreach (var book in unit.Books) done(book, result);
+            lane = unit.Lane;
         }
+        if (lane is not null) ShowAsking(lane, null);
     }
 
     private IEnumerable<OnlineProvider> OrderOf(Unit unit)
@@ -126,7 +147,7 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
     }
 
     /// <summary>ISBN으로 먼저 찾고, 없으면 제목과 저자로 찾는다. 장르를 찾으면 멈춘다.</summary>
-    private async Task<StageResult?> FindAsync(Unit unit, OnlineStore.Session session, GenreCatalog catalog, CancellationToken ct)
+    private async Task<StageResult?> FindAsync(Unit unit, OnlineStore.Session session, GenreCatalog catalog, CancellationToken ct, object? lane = null)
     {
         StageResult? best = null;
         var queries = unit.Isbns.Select(OnlineQuery.ByIsbn).ToList();
@@ -136,7 +157,7 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
             {
                 // 전자책의 ISBN은 종이책과 달라 거의 찾지 못하므로, 제목을 알면 제목으로만 찾는다.
                 if (provider == OnlineProvider.AppleBooks && query.Isbn is not null && unit.Target.Title.Length > 0) continue;
-                if (await AskAsync(provider, query, unit, session, catalog, ct).ConfigureAwait(false) is not { Match: > 0 } answer) continue;
+                if (await AskAsync(provider, query, unit, session, catalog, lane ?? unit.Lane, ct).ConfigureAwait(false) is not { Match: > 0 } answer) continue;
                 var result = Classify(provider, answer, catalog);
                 if (result.Classification.Genre is not null) return result with { Series = result.Series ?? best?.Series };
                 best ??= result;
@@ -144,12 +165,12 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
         return best;
     }
 
-    private async Task<OnlineAnswer?> AskAsync(OnlineProvider provider, OnlineQuery query, Unit unit, OnlineStore.Session session, GenreCatalog catalog, CancellationToken ct)
+    private async Task<OnlineAnswer?> AskAsync(OnlineProvider provider, OnlineQuery query, Unit unit, OnlineStore.Session session, GenreCatalog catalog, object lane, CancellationToken ct)
     {
         var key = $"{query.Isbn}|{TextKey.ForTitle(unit.Target.Title)}|{string.Join(',', unit.Target.PossibleAuthorKeys.Order(StringComparer.Ordinal))}";
         if (session.Find(provider, key, DateTime.UtcNow) is { } saved) return saved;
         if (options.SavedOnly) return null;
-        var found = await RequestAsync(provider, query, session, ct).ConfigureAwait(false);
+        var found = await RequestAsync(provider, query, session, () => ShowAsking(lane, provider), ct).ConfigureAwait(false);
         if (found is null)
         {
             unit.IsIncomplete = true;
@@ -161,7 +182,7 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
     }
 
     /// <returns>조회하지 못했으면 null.</returns>
-    private async Task<IReadOnlyList<OnlineBook>?> RequestAsync(OnlineProvider provider, OnlineQuery query, OnlineStore.Session session, CancellationToken ct)
+    private async Task<IReadOnlyList<OnlineBook>?> RequestAsync(OnlineProvider provider, OnlineQuery query, OnlineStore.Session session, Action asking, CancellationToken ct)
     {
         var lane = _lanes[provider];
         using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, options.Stop);
@@ -180,6 +201,7 @@ public sealed class OnlineStage(OnlineClient client, OnlineStore store, OnlineOp
                         lane.Stopped = ProviderException.Describe(provider, ProviderFailure.LimitReached);
                         return null;
                     }
+                    asking();
                     var wait = lane.NextAt - Environment.TickCount64;
                     if (wait > 0) await Task.Delay((int)wait, either.Token).ConfigureAwait(false);
                     lane.NextAt = Environment.TickCount64 + (long)options.Interval.TotalMilliseconds * ProviderInfo.Of(provider).Pace;

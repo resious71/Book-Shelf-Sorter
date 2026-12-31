@@ -3,6 +3,7 @@ using System.Text;
 using BookShelfSorter.Core.Classification;
 using BookShelfSorter.Core.Models;
 using BookShelfSorter.Core.Online;
+using BookShelfSorter.Core.Progress;
 using BookShelfSorter.Core.Storage;
 
 namespace BookShelfSorter.Tests;
@@ -69,6 +70,43 @@ public sealed class OnlineTests : IDisposable
     private static string National(params (string Title, string Author, string Kdc, string Isbn, string Add, string Vol)[] books) =>
         $$"""{"TOTAL_COUNT":"{{books.Length}}","PAGE_NO":"1","docs":[{{string.Join(',', books.Select(x =>
             $$"""{"TITLE":"{{x.Title}}","VOL":"{{x.Vol}}","AUTHOR":"{{x.Author}}","EA_ISBN":"{{x.Isbn}}","EA_ADD_CODE":"{{x.Add}}","KDC":"{{x.Kdc}}","SERIES_TITLE":"","SERIES_NO":""}"""))}}]}""";
+
+    // ── 조회 중인 서비스 표시 (R106) ──
+
+    private sealed class Reports : IProgress<JobProgress>
+    {
+        public List<JobProgress> All { get; } = [];
+        public void Report(JobProgress value) { lock (All) All.Add(value); }
+    }
+
+    private async Task<List<string>> Details(OnlineStage stage, params BookItem[] books)
+    {
+        var reports = new Reports();
+        await new ClassificationService(new CorrectionStore(_temp.At("data")), [new FileInfoStage()]).ClassifyAsync(books, new AppSettings(), reports, Ct, null, [stage]);
+        Assert.All(reports.All.Where(x => x.Detail.Length > 0), x => Assert.Equal(stage.Name, x.Stage));
+        return [.. reports.All.Select(x => x.Detail).Where(x => x.Length > 0).Distinct()];
+    }
+
+    [Fact]
+    public async Task Progress_names_each_service_as_it_is_asked()
+    {
+        _web.Reply = x => (HttpStatusCode.OK, x.RequestUri!.Host.Contains("nl.go.kr") ? """{"TOTAL_COUNT":"0","docs":[]}""" : """{"response":{"docs":[]}}""");
+        Assert.Equal(["국립중앙도서관", "도서관 정보나루"], await Details(Stage(OnlineProvider.NationalLibrary, OnlineProvider.Data4Library), Book("모르는 책.epub")));
+        // 저장된 결과를 쓸 때는 묻지 않으므로 이름도 나오지 않는다.
+        Assert.Empty(await Details(Stage(OnlineProvider.NationalLibrary, OnlineProvider.Data4Library), Book("모르는 책.epub")));
+    }
+
+    [Fact]
+    public async Task Progress_names_both_services_while_they_run_together()
+    {
+        using var both = new Barrier(2);
+        _web.Reply = x =>
+        {
+            both.SignalAndWait(TimeSpan.FromSeconds(10));
+            return (HttpStatusCode.OK, x.RequestUri!.Host.Contains("nl.go.kr") ? """{"TOTAL_COUNT":"0","docs":[]}""" : """{"totalItems":0}""");
+        };
+        Assert.Contains("국립중앙도서관, Google Books", await Details(Stage(OnlineProvider.NationalLibrary, OnlineProvider.GoogleBooks), Book("모르는 책.epub"), Book("Unknown Thing.epub")));
+    }
 
     // ── 장르 변환 ──
 
@@ -632,7 +670,7 @@ public sealed class OnlineTests : IDisposable
         {
             Assert.Equal((HttpMethod.Get, "https", (HttpContent?)null), (request.Method, request.RequestUri!.Scheme, request.Content));
             Assert.All(request.RequestUri.Query.TrimStart('?').Split('&'), x => Assert.Contains(x.Split('=')[0], allowed));
-            Assert.Equal("BookShelfSorter/1.0", request.Headers.UserAgent.ToString());
+            Assert.Equal("BookDen/1.0", request.Headers.UserAgent.ToString());
             Assert.All(request.Headers, x => Assert.Contains(x.Key, new[] { "User-Agent", "X-Goog-Api-Key" }));
         }
         Assert.All(_web.Urls, x => Assert.DoesNotContain("비밀", x));

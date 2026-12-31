@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        Title="유사 중복 비교 - Book Shelf Sorter" Width="980" Height="720" MinWidth="700" MinHeight="460"
+        Title="유사 중복 비교 - BookDen" Width="980" Height="720" MinWidth="700" MinHeight="460"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ExtendsContentIntoTitleBar="True">
     <DockPanel>
         <ui:TitleBar DockPanel.Dock="Top" Title="유사 중복 비교" ShowMinimize="False" />

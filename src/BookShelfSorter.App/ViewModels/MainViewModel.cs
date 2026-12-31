@@ -40,8 +40,8 @@ public sealed partial class MainViewModel : ObservableObject
         Ai = new AiAccess(store.DataDirectory, Online.Keys);
         Planner = new MovePlanner(Comparer);
         Settings = store.Load();
-        Work = new BookListViewModel(this, "실제 작업", isSimulation: false);
-        Simulation = new BookListViewModel(this, "시뮬레이션", isSimulation: true);
+        Work = new BookListViewModel(this, "책 분류", isSimulation: false);
+        Simulation = new BookListViewModel(this, "분류 시뮬레이션", isSimulation: true);
         Execution = new ExecutionViewModel(this, store.DataDirectory);
         Statistics = new StatisticsViewModel(this, store.DataDirectory);
         Bookshelf = new BookshelfViewModel(this, store.DataDirectory);
@@ -396,12 +396,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool CanOpenNewBooks => !IsBusy && _newBooks.Count > 0;
 
-    /// <summary>새 책만 담은 확인 목록을 실제 작업 탭에 만든다. 옮기지는 않는다.</summary>
+    /// <summary>새 책만 담은 확인 목록을 책 분류 탭에 만든다. 옮기지는 않는다.</summary>
     [RelayCommand(CanExecute = nameof(CanOpenNewBooks))]
     private async Task OpenNewBooksAsync()
     {
         SelectedTab = 0;
-        if (Work.HasUnfinishedList && !await Confirm("새 책 목록을 열까요?", $"지금 실제 작업 탭에 있는 목록을 닫고, 새 책 {_newBooks.Count:N0}개만 담은 목록을 만듭니다. 책 파일과 직접 고친 장르는 그대로 남습니다.", "새 책 보기", "취소")) return;
+        if (Work.HasUnfinishedList && !await Confirm("새 책 목록을 열까요?", $"지금 책 분류 탭에 있는 목록을 닫고, 새 책 {_newBooks.Count:N0}개만 담은 목록을 만듭니다. 책 파일과 직접 고친 장르는 그대로 남습니다.", "새 책 보기", "취소")) return;
         if (!CanOpenNewBooks) return;
         var files = _newBooks.Order(StringComparer.CurrentCulture).ToList();
         Execution.CloseRecord();

@@ -33,6 +33,7 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
         _store = new ReadingStore(dataDirectory);
         EngineFolder = Path.Combine(dataDirectory, "WebView");
         Prefs = main.Settings.Reader;
+        Stats = new ReadingStatsViewModel(main);
         _clock.Tick += (_, _) => CountTime();
         _saving.Tick += (_, _) => SavePlace();
         string[] wanted = ["맑은 고딕", "바탕", "돋움", "굴림", "궁서", "나눔고딕", "나눔명조", "나눔바른고딕", "나눔스퀘어", "KoPubWorld바탕체 Light", "KoPubWorld돋움체 Light", "KoPub바탕체 Light", "KoPub돋움체 Light", "본고딕", "본명조", "Noto Sans KR", "Noto Serif KR", "리디바탕", "마루 부리", "Pretendard"];
@@ -52,6 +53,8 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
     [ObservableProperty] public partial ReadingCard? Selected { get; set; }
     [ObservableProperty] public partial IReadOnlyList<ReadingDayRow> Days { get; set; } = [];
     public IReadOnlyList<ReadingCard> Chosen { get; set; } = [];
+    /// <summary>독서 통계(R108).</summary>
+    public ReadingStatsViewModel Stats { get; }
 
     public void OnShown()
     {
@@ -63,11 +66,13 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
         try
         {
             var month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-            var (cards, time) = await Task.Run(() => ((IReadOnlyList<ReadingCard>)[.. _store.List().Select(x => new ReadingCard(x))], _store.TimeSince(month)));
+            var (log, cards) = await Task.Run(() => _store.Log() is var x ? (x, (IReadOnlyList<ReadingCard>)[.. x.Books.Select(y => new ReadingCard(y))]) : default);
+            var time = new TimeSpan(log.Days.SelectMany(x => x).Where(x => x.Day >= month).Sum(x => x.Time.Ticks));
             var selected = Selected?.Book.Id;
             History = cards;
             Reading = [.. cards.Where(x => x.Book.IsReading)];
             Selected = cards.FirstOrDefault(x => x.Book.Id == selected);
+            Stats.Show(log);
             var finished = cards.Count(x => x.Finished is { } day && day >= month);
             Summary = cards.Count == 0 ? "" : $"읽는 중 {Reading.Count:N0}권 · 다 읽은 책 {cards.Count(x => x.Finished is not null):N0}권 · 이번 달에 {(time > TimeSpan.Zero ? ReadingCard.FormatTime(time) : "0분")} 읽고 {finished:N0}권을 끝냈습니다";
         }

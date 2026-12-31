@@ -1,5 +1,5 @@
 """도움말 사진에 쓸 독서 기록을 시험용 데이터에 넣는다. 책 제목은 make_reading.py가 만든 것이다."""
-import datetime, sqlite3, sys
+import datetime, random, sqlite3, sys
 
 db = sqlite3.connect(sys.argv[1])
 today = datetime.date.today()
@@ -20,6 +20,13 @@ read("느린 우체국", 9, [(2, 18, .3, .41), (9, 35, 0, .3)], .41)
 read("고래 만화", 4, [(4, 8, 0, .67)], .67)
 read("종이배 축제", 20, [(12, 55, .5, 1), (20, 62, 0, .5)], 1, 12)
 read("겨울 정원", 31, [(28, 44, .4, 1), (31, 27, 0, .4)], 1, 28)
+# 통계와 달력이 비어 보이지 않게, 전에 읽은 날을 더한다.
+random.seed(7)
+for title, first, last in (("겨울 정원", 170, 95), ("종이배 축제", 110, 32), ("느린 우체국", 60, 12)):
+    db.execute("UPDATE reading_books SET started=? WHERE id=?", (ticks(first, 1), ids[title]))
+    for day in range(first, last, -1):
+        if random.random() < 0.45:
+            db.execute("INSERT OR IGNORE INTO reading_days VALUES(?,?,?,0,0)", (ids[title], (today - datetime.timedelta(day)).isoformat(), random.choice((8, 12, 20, 25, 35, 40, 65)) * 60))
 book = ids["등대섬 이야기"]
 db.execute("UPDATE reading_books SET place=? WHERE id=?", ('{"c":3,"o":0,"f":0}', book))
 add = lambda kind, first, last, text, memo, color: db.execute("INSERT INTO reading_marks(book,kind,chapter,first,last,progress,text,memo,color,saved) VALUES(?,?,3,?,?,.25,?,?,?,?)", (book, kind, first, last, text, memo, color, ticks(1, 3)))

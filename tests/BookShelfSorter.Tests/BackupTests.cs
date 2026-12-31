@@ -168,6 +168,15 @@ public sealed class BackupTests : IDisposable
     }
 
     [Fact]
+    public void Backup_made_under_the_former_name_still_opens()
+    {
+        var text = File.ReadAllText(Backup());
+        Assert.Contains("BookDen", text);
+        File.WriteAllText(_temp.At("former.json"), text.Replace("BookDen", "Book Shelf Sorter"));
+        Assert.Equal(Mine.Rules, BackupService.Load(_temp.At("former.json")).Data.Rules);
+    }
+
+    [Fact]
     public void Damaged_or_wrong_files_change_nothing()
     {
         _store.Save(Mine);
@@ -177,7 +186,7 @@ public sealed class BackupTests : IDisposable
         string[] bad =
         [
             "", "null", "[]", "{}", "이북이 아닌 글", good[..(good.Length / 2)], good.Replace("김용", "고룡"), good.Replace("\"Version\": 3", "\"Version\": 99"),
-            good.Replace("Book Shelf Sorter", "다른 앱"), """{"App":"Book Shelf Sorter","Version":1,"Data":null}""", """{"App":"Book Shelf Sorter","Version":1,"Data":{"Genres":null}}""",
+            good.Replace("BookDen", "다른 앱"), """{"App":"BookDen","Version":1,"Data":null}""", """{"App":"BookDen","Version":1,"Data":{"Genres":null}}""",
             File.ReadAllText(_temp.At("data/settings.json")),
         ];
         foreach (var text in bad)
@@ -218,6 +227,6 @@ public sealed class BackupTests : IDisposable
         Assert.Contains("없어지는 장르: ", text);
         Assert.Contains("분류 규칙: 지금 0개 → 백업 2개", text);
         Assert.Contains("직접 고친 책: 지금 3건 → 백업 0건", text);
-        Assert.Equal("BookShelfSorter_백업_20261225_0930.json", BackupService.FileName(new DateTime(2026, 12, 25, 9, 30, 0)));
+        Assert.Equal("BookDen_백업_20261225_0930.json", BackupService.FileName(new DateTime(2026, 12, 25, 9, 30, 0)));
     }
 }

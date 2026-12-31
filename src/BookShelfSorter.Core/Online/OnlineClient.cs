@@ -21,7 +21,7 @@ public sealed class OnlineClient : IDisposable
         {
             Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 8 * 1024 * 1024,
         };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("BookShelfSorter/1.0");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("BookDen/1.0");
     }
 
     public void Dispose() => _http.Dispose();

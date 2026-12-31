@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows.Media;
+using BookShelfSorter.Core.Classification;
 using BookShelfSorter.Core.Library;
 using BookShelfSorter.Core.Models;
 using BookShelfSorter.Core.Scanning;
@@ -13,6 +14,17 @@ public sealed partial class ShelfTab(string? genre) : ObservableObject
     public string? Genre { get; } = genre;
     public string Name => Genre ?? "전체";
     public override string ToString() => Name;
+    /// <summary>탭 색의 이름(R105). 장르 이름으로 정하므로 순서를 바꾸거나 다른 폴더를 열어도 같은 색이다.</summary>
+    public string Tone { get; } = "Genre" + ToneOf(genre);
+
+    private static string ToneOf(string? genre)
+    {
+        if (genre is null or GenreCatalog.Unclassified) return "None";
+        var index = GenreCatalog.Default.ToList().FindIndex(x => x.Name == genre);
+        return $"{(index >= 0 ? index : genre.Sum(x => x)) % ToneCount}";
+    }
+
+    private const int ToneCount = 14;
     [ObservableProperty] public partial int Count { get; set; }
     /// <summary>끌고 있는 책을 놓을 수 있는 탭으로 가리키고 있는지 여부(R92).</summary>
     [ObservableProperty] public partial bool IsDropTarget { get; set; }

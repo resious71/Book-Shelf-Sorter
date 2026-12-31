@@ -84,6 +84,7 @@ public sealed class ClassificationService(CorrectionStore corrections, IReadOnly
             pending = [.. pending.Where(x => stage.Accepts(x) && !(stage.OnlyUnknown && results.TryGetValue(x, out var known) && known.Classification.Genre is not null))];
             if (pending.Count == 0) continue;
             progress.StartStage(stage.Name, pending.Count);
+            stage.DetailChanged = progress.SetDetail;
             var done = 0;
             // 오래 걸리는 단계에 들어가기 전에, 지금까지 정한 결과를 모두 보여준다.
             if (found is not null && !ReferenceEquals(stage, stages[0]) && !isShown)

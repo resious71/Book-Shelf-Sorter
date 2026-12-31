@@ -93,7 +93,7 @@ public sealed partial class WorkRecordViewModel : ObservableObject
 
     partial void OnSelectedFilterChanged(RecordFilter value) => Rows = value == Filters[0] ? _rows : [.. _rows.Where(x => x.IsProblem)];
 
-    public string CsvName => $"BookShelfSorter_작업기록_{_job.StartedAt:yyyyMMdd_HHmm}.csv";
+    public string CsvName => $"BookDen_작업기록_{_job.StartedAt:yyyyMMdd_HHmm}.csv";
 
     public async Task ExportCsvAsync(string path)
     {

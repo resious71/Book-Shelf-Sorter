@@ -98,7 +98,7 @@ public partial class MainWindow : FluentWindow
     {
         var dialog = new SaveFileDialog
         {
-            Title = "CSV로 내보내기", Filter = "CSV 파일|*.csv", DefaultExt = ".csv", FileName = $"BookShelfSorter_시뮬레이션_{DateTime.Now:yyyyMMdd_HHmm}.csv",
+            Title = "CSV로 내보내기", Filter = "CSV 파일|*.csv", DefaultExt = ".csv", FileName = $"BookDen_시뮬레이션_{DateTime.Now:yyyyMMdd_HHmm}.csv",
         };
         if (dialog.ShowDialog(this) == true) await Model.Simulation.ExportCsvAsync(dialog.FileName);
     }

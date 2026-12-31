@@ -143,7 +143,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
     {
         if (_main.Simulation.Plan is not { } plan)
         {
-            Clear("시뮬레이션 탭에서 [시뮬레이션 시작]을 누르거나 저장한 결과를 불러오면 예상 통계가 나옵니다.");
+            Clear("분류 시뮬레이션 탭에서 [시뮬레이션 시작]을 누르거나 저장한 결과를 불러오면 예상 통계가 나옵니다.");
             return;
         }
         if (await BuildAsync(() => SimulationStats.Build(plan)) is not { } report) return;
@@ -187,7 +187,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
     {
         if (SelectedJob?.Job is not { } job)
         {
-            Clear("아직 실행한 작업이 없습니다. 실제 작업 탭에서 책을 정리하면 예상과 실제 결과를 비교할 수 있습니다.");
+            Clear("아직 실행한 작업이 없습니다. 책 분류 탭에서 책을 정리하면 예상과 실제 결과를 비교할 수 있습니다.");
             return;
         }
         if (await BuildAsync(() => WorkStats.Build(job, _main.Execution.Journal.Items(job.Id))) is not { } report) return;
@@ -213,7 +213,7 @@ public sealed partial class StatisticsViewModel : ObservableObject
         var target = _main.Target.Trim();
         if (target.Length == 0 || !Path.IsPathFullyQualified(target))
         {
-            Clear("실제 작업 탭에서 대상 폴더를 지정하면 정리된 책의 현황이 나옵니다.");
+            Clear("책 분류 탭에서 대상 폴더를 지정하면 정리된 책의 현황이 나옵니다.");
             return;
         }
         if (Report is null || _shownTarget != target) await LoadLibraryAsync(target);

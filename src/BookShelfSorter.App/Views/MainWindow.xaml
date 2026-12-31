@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:views="clr-namespace:BookShelfSorter.App.Views"
-        Title="Book Shelf Sorter" Width="1360" Height="860" MinWidth="1000" MinHeight="660"
+        Title="BookDen" Width="1360" Height="860" MinWidth="1000" MinHeight="660"
         WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica">
     <Grid>
         <Grid.RowDefinitions>
@@ -11,11 +11,13 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ui:TitleBar x:Name="Caption" Title="Book Shelf Sorter" />
+        <ui:TitleBar x:Name="Caption" Title="BookDen">
+            <ui:TitleBar.Icon><ui:ImageIcon Source="pack://application:,,,/Assets/app.png" /></ui:TitleBar.Icon>
+        </ui:TitleBar>
 
         <Grid x:Name="Body" Grid.Row="1" Margin="24,0,24,14">
             <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" Style="{StaticResource Pages}">
-                <TabItem Header="실제 작업" Tag="{x:Static ui:SymbolRegular.FolderArrowRight24}">
+                <TabItem Header="책 분류" Tag="{x:Static ui:SymbolRegular.FolderArrowRight24}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -197,7 +199,7 @@
                         </DockPanel>
                     </Grid>
                 </TabItem>
-                <TabItem Header="시뮬레이션" Tag="{x:Static ui:SymbolRegular.Eye24}">
+                <TabItem Header="분류 시뮬레이션" Tag="{x:Static ui:SymbolRegular.Eye24}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -226,8 +228,8 @@
                                     <ui:Button Content="결과 저장" Icon="{ui:SymbolIcon Save24}" Height="36" Margin="8,0,0,0" Command="{Binding SaveResultCommand}" AutomationProperties.Name="결과 저장" />
                                     <ui:Button Content="CSV" Icon="{ui:SymbolIcon ArrowDownload24}" Height="36" Margin="8,0,0,0" Click="OnExportCsv" ToolTip="Excel에서 열 수 있는 목록으로 저장합니다."
                                                IsEnabled="{Binding Plan, Converter={StaticResource TrueIfPresent}}" AutomationProperties.Name="CSV로 내보내기" />
-                                    <ui:Button Content="실제 작업으로 보내기" Icon="{ui:SymbolIcon ArrowRight24}" Height="36" Margin="8,0,0,0" Command="{Binding SendToWorkCommand}"
-                                               ToolTip="결과를 실제 작업 탭의 목록으로 넘깁니다. 파일은 옮기지 않습니다." AutomationProperties.Name="실제 작업으로 보내기" />
+                                    <ui:Button Content="책 분류로 보내기" Icon="{ui:SymbolIcon ArrowRight24}" Height="36" Margin="8,0,0,0" Command="{Binding SendToWorkCommand}"
+                                               ToolTip="결과를 책 분류 탭의 목록으로 넘깁니다. 파일은 옮기지 않습니다." AutomationProperties.Name="책 분류로 보내기" />
                                 </StackPanel>
                                 <TextBlock Text="파일은 옮기지 않습니다." Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="14,0" />
                             </DockPanel>

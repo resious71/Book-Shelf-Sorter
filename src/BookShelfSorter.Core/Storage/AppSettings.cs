@@ -36,6 +36,8 @@ public sealed record AppSettings
     public IReadOnlyList<OnlineProvider> OnlineOff { get; init; } = [];
     /// <summary>책장 탭에서 마지막으로 연 폴더(R75). 비어 있으면 대상 폴더를 보여준다.</summary>
     public string ShelfFolder { get; init; } = "";
+    /// <summary>책장의 책 정보를 늘 띄워 둔다(R104).</summary>
+    public bool PinShelfDetails { get; init; }
     /// <summary>독서대의 보기 설정(R99).</summary>
     public ReaderSettings Reader { get; init; } = new();
     /// <summary>서비스별 하루 최대 조회 수. 적지 않은 서비스는 처음 값을 쓰고, 0이면 제한하지 않는다.</summary>
@@ -79,6 +81,7 @@ public sealed class SettingsStore(string dataDirectory)
     public string DataDirectory { get; } = Path.GetFullPath(dataDirectory);
     private string FilePath => Path.Combine(DataDirectory, "settings.json");
 
+    /// <summary>앱 이름을 BookDen으로 바꾼 뒤에도 쓰던 설정과 작업 기록이 이어지도록 폴더 이름은 그대로 둔다(R69).</summary>
     public static string DefaultDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BookShelfSorter");
 

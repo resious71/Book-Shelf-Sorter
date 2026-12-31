@@ -30,7 +30,9 @@ public sealed class BackupException(string message, Exception? inner = null) : E
 /// <summary>장르 목록, 규칙, 직접 수정한 분류를 파일로 저장하고 불러온다(R65).</summary>
 public sealed class BackupService(SettingsStore settings, CorrectionStore corrections)
 {
-    private const string AppName = "Book Shelf Sorter";
+    private const string AppName = "BookDen";
+    /// <summary>이름을 바꾸기 전(1.8.0까지)에 만든 백업에 적힌 이름.</summary>
+    private const string FormerName = "Book Shelf Sorter";
     private const int Version = 3; // 2: 세부 장르, 3: 더 잘게 나눈 장르
     private const long MaxSize = 200L * 1024 * 1024;
 
@@ -41,7 +43,7 @@ public sealed class BackupService(SettingsStore settings, CorrectionStore correc
         WriteIndented = true, Encoder = JavaScriptEncoder.Create(UnicodeRanges.All), Converters = { new JsonStringEnumConverter() },
     };
 
-    public static string FileName(DateTime now) => $"BookShelfSorter_백업_{now:yyyyMMdd_HHmm}.json";
+    public static string FileName(DateTime now) => $"BookDen_백업_{now:yyyyMMdd_HHmm}.json";
 
     /// <summary>복원하기 전에 자동으로 만든 백업을 두는 폴더.</summary>
     public string AutomaticFolder => Path.Combine(settings.DataDirectory, "backups");
@@ -71,7 +73,7 @@ public sealed class BackupService(SettingsStore settings, CorrectionStore correc
         {
             if (new FileInfo(path).Length > MaxSize) throw new BackupException("백업 파일이라고 보기에는 너무 큽니다.");
             var file = JsonSerializer.Deserialize<Envelope>(File.ReadAllText(path), Json);
-            if (file is not { App: AppName }) throw new BackupException("Book Shelf Sorter의 백업 파일이 아닙니다.");
+            if (file is not { App: AppName or FormerName }) throw new BackupException("BookDen의 백업 파일이 아닙니다.");
             if (file.Version > Version) throw new BackupException("더 새로운 버전에서 만든 백업 파일입니다. 앱을 새 버전으로 바꾼 뒤 불러와 주세요.");
             if (file.Data is not { Genres: not null, Rules: not null, Corrections: { Books: not null, Series: not null, Edits: not null } } data || Checksum(data) != file.Checksum)
                 throw new BackupException("백업 파일이 손상되었거나 내용이 바뀌었습니다.");
@@ -96,7 +98,7 @@ public sealed class BackupService(SettingsStore settings, CorrectionStore correc
     public (AppSettings Settings, string SavedAs) Restore(SettingsBackup backup, AppSettings current)
     {
         Directory.CreateDirectory(AutomaticFolder);
-        var savedAs = Path.Combine(AutomaticFolder, $"BookShelfSorter_백업_복원전_{DateTime.Now:yyyyMMdd_HHmmssfff}.json");
+        var savedAs = Path.Combine(AutomaticFolder, $"BookDen_백업_복원전_{DateTime.Now:yyyyMMdd_HHmmssfff}.json");
         Save(savedAs, current);
         var restored = current with { Genres = new GenreCatalog(backup.Data.Genres).Genres, Rules = backup.Data.Rules };
         try

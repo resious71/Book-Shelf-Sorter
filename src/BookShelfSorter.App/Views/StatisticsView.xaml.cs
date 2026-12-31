@@ -45,7 +45,7 @@ public partial class StatisticsView : UserControl
     {
         var dialog = new SaveFileDialog
         {
-            Title = "통계를 CSV로 내보내기", Filter = "CSV 파일|*.csv", DefaultExt = ".csv", FileName = $"BookShelfSorter_통계_{DateTime.Now:yyyyMMdd_HHmm}.csv",
+            Title = "통계를 CSV로 내보내기", Filter = "CSV 파일|*.csv", DefaultExt = ".csv", FileName = $"BookDen_통계_{DateTime.Now:yyyyMMdd_HHmm}.csv",
         };
         if (dialog.ShowDialog(Window.GetWindow(this)) == true) await ((StatisticsViewModel)DataContext).ExportCsvAsync(dialog.FileName);
     }

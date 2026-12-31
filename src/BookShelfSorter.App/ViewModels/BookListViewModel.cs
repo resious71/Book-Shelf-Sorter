@@ -510,7 +510,7 @@ public sealed partial class BookListViewModel : ObservableObject
         static bool IsShelved(PlannedMove move) => move.Book?.Item is { Shelf: not null, CurrentFolder: null };
     }
 
-    /// <summary>복사로 실행할지 여부(R24). 실제 작업 탭에서만 바꾼다.</summary>
+    /// <summary>복사로 실행할지 여부(R24). 책 분류 탭에서만 바꾼다.</summary>
     [ObservableProperty] public partial bool IsCopy { get; set; }
 
     partial void OnIsCopyChanged(bool value)
@@ -521,7 +521,7 @@ public sealed partial class BookListViewModel : ObservableObject
         UpdateSummary();
     }
 
-    /// <summary>장르를 찾은 책만 정리할지 여부(R77). 실제 작업 탭에서만 바꾼다.</summary>
+    /// <summary>장르를 찾은 책만 정리할지 여부(R77). 책 분류 탭에서만 바꾼다.</summary>
     [ObservableProperty] public partial bool ClassifiedOnly { get; set; }
 
     partial void OnClassifiedOnlyChanged(bool value)
@@ -606,7 +606,7 @@ public sealed partial class BookListViewModel : ObservableObject
 
     /// <summary>지금 처리하는 책의 줄. 화면이 이 줄을 따라 스크롤한다.</summary>
     [ObservableProperty] public partial BookRow? CurrentRow { get; set; }
-    /// <summary>자동 스크롤을 하는지 여부. 사용자가 직접 스크롤하면 꺼진다.</summary>
+    /// <summary>자동 스크롤을 하는지 여부. 작업을 시작할 때마다 켜고, 사용자가 체크를 풀 때만 꺼진다.</summary>
     [ObservableProperty] public partial bool IsFollowing { get; set; } = true;
 
     partial void OnCurrentRowChanged(BookRow? oldValue, BookRow? newValue)
@@ -886,7 +886,7 @@ public sealed partial class BookListViewModel : ObservableObject
         }
     }
 
-    /// <summary>실제 작업 탭에 목록만 넘긴다. 파일은 옮기지 않는다(R56).</summary>
+    /// <summary>책 분류 탭에 목록만 넘긴다. 파일은 옮기지 않는다(R56).</summary>
     [RelayCommand(CanExecute = nameof(CanUseResult))]
     private Task SendToWorkAsync() => _main.SendToWorkAsync(Snapshot()!);
 

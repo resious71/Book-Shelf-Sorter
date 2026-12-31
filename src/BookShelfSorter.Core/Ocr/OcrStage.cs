@@ -17,6 +17,8 @@ public sealed class OcrStage(IOcrEngine engine, OnlineStage online, OcrStore sto
     private int _failed;
 
     public string Name => savedOnly ? "저장된 스캔 PDF 정보 확인하는 중" : "스캔 PDF의 표지를 읽는 중";
+    /// <summary>찾은 제목을 묻고 있는 서비스(R106).</summary>
+    public Action<string>? DetailChanged { get => online.DetailChanged; set => online.DetailChanged = value; }
     public bool OnlyUnknown => true;
     public bool Accepts(BookItem book) => book.Book is { Extension: ".pdf", Status: BookStatus.Ready } && book.Shelf is null;
 

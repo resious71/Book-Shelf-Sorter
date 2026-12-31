@@ -29,6 +29,46 @@
                 <Image Source="{Binding Cover}" Stretch="Uniform" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
             </Grid>
         </DataTemplate>
+        <!-- 독서대 안의 탭(R107). 앱의 탭과 헷갈리지 않게 둥근 바탕으로 고른 탭을 알린다. -->
+        <Style x:Key="DeskTab" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Box" CornerRadius="8" Padding="14,7,16,8" Margin="0,0,6,0" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon x:Name="Icon" Symbol="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=Empty, TargetNullValue=Empty}" FontSize="17" Margin="0,1,7,0" />
+                                <ContentPresenter ContentSource="Header" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource SourceFill}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource SourceLine}" />
+                                <!-- 탭의 Foreground를 바꾸면 탭의 내용까지 물든다. -->
+                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource SourceInk}" />
+                                <Setter TargetName="Box" Property="TextElement.Foreground" Value="{DynamicResource SourceInk}" />
+                                <Setter TargetName="Box" Property="TextElement.FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- 이력의 줄과 칸(R107). 읽는 중은 하늘, 다 읽음은 민트다. -->
+        <Style x:Key="HistoryRow" TargetType="DataGridRow" BasedOn="{StaticResource BookRow}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StateTone}" Value="Source"><Setter Property="Background" Value="{DynamicResource SourceWash}" /></DataTrigger>
+                <DataTrigger Binding="{Binding StateTone}" Value="Target"><Setter Property="Background" Value="{DynamicResource TargetWash}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FinishedDay" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+            <Setter Property="Foreground" Value="{DynamicResource TargetInk}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
         <DataTemplate x:Key="ReadingItem" DataType="{x:Type vm:ReadingCard}">
             <Border Style="{StaticResource Card}" Padding="12" Width="372" Margin="0,0,12,12" Loaded="OnCardLoaded" ToolTip="{Binding Tip, Mode=OneTime}">
                 <DockPanel>
@@ -79,15 +119,9 @@
                 <ui:Button DockPanel.Dock="Right" Content="기본 프로그램" Command="{Binding OpenOutsideCommand}" Margin="8,0,0,8" Visibility="{Binding CanOpenOutside, Converter={StaticResource VisibleIfTrue}}" AutomationProperties.Name="기본 프로그램으로 열기" />
                 <TextBlock Text="{Binding Message}" Style="{StaticResource ErrorText}" VerticalAlignment="Center" Margin="0,0,0,8" AutomationProperties.AutomationId="DeskMessage" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="5*" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="4*" />
-                </Grid.RowDefinitions>
-                <TextBlock Text="읽는 중" Style="{StaticResource Heading}" Margin="2,0,0,8" />
-                <Grid Grid.Row="1">
+            <TabControl Style="{StaticResource Pages}" ItemContainerStyle="{StaticResource DeskTab}" AutomationProperties.Name="독서대의 탭">
+                <TabItem Header="읽는 중" Tag="{x:Static ui:SymbolRegular.BookOpen24}">
+                <Grid>
                     <TextBlock Text="읽고 있는 책이 없습니다. 책장에서 책을 두 번 누르거나 책 정보의 [열기]를 누르면 여기서 읽을 수 있습니다." Margin="2,6" HorizontalAlignment="Left" VerticalAlignment="Top">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
@@ -102,64 +136,84 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </Grid>
-                <DockPanel Grid.Row="2" Margin="2,10,0,8">
+                </TabItem>
+                <TabItem Header="읽은 이력" Tag="{x:Static ui:SymbolRegular.History24}">
+                <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="2,0,0,8">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding Selected, Converter={StaticResource TrueIfPresent}}">
                         <ui:Button Content="열기" Icon="{ui:SymbolIcon BookOpen24}" Command="{Binding ResumeCommand}" ToolTip="고른 책을 읽던 곳에서 엽니다. 두 번 눌러도 됩니다." AutomationProperties.Name="이력의 책 열기" />
                         <ui:Button Content="처음부터 다시 읽기" Margin="6,0,0,0" Command="{Binding RestartCommand}" ToolTip="첫 쪽부터 다시 읽습니다. 책갈피와 형광펜, 다 읽은 날은 남습니다." AutomationProperties.Name="처음부터 다시 읽기" />
                         <ui:Button Content="다 읽음 바꾸기" Margin="6,0,0,0" Command="{Binding ToggleFinishedCommand}" ToolTip="읽는 중과 다 읽음을 서로 바꿉니다." AutomationProperties.Name="다 읽음 바꾸기" />
                         <ui:Button Content="기록 지우기" Icon="{ui:SymbolIcon Delete24}" Margin="6,0,0,0" Command="{Binding ForgetCommand}" ToolTip="고른 책의 독서 기록을 지웁니다. 책 파일은 그대로 둡니다. 여러 권은 Ctrl이나 Shift를 누르고 고릅니다." AutomationProperties.Name="기록 지우기" />
                     </StackPanel>
-                    <TextBlock Text="읽은 이력" Style="{StaticResource Heading}" VerticalAlignment="Center" />
+                    <TextBlock Text="두 번 누르면 읽던 곳에서 열립니다." Style="{StaticResource Hint}" VerticalAlignment="Center" />
                 </DockPanel>
-                <Grid Grid.Row="3">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <!-- 표가 좁아지지 않게 날짜별 기록은 아래에 둔다. -->
+                <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Padding="16,10,8,10" Margin="0,10,0,0" MaxHeight="136" Visibility="{Binding Selected, Converter={StaticResource VisibleIfPresent}}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                            <TextBlock DockPanel.Dock="Left" Text="날짜별 기록" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="{Binding Selected.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="아직 읽은 시간이 없습니다.">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers><DataTrigger Binding="{Binding Days.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,14,0">
+                            <ItemsControl ItemsSource="{Binding Days}" Focusable="False" AutomationProperties.Name="날짜별 기록">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Width="256" Margin="0,3">
+                                            <TextBlock><Run Text="{Binding Day, Mode=OneTime}" /><Run Text=" " /><Run Text="{Binding Time, Mode=OneTime}" FontWeight="SemiBold" /></TextBlock>
+                                            <TextBlock Text="{Binding Range, Mode=OneTime}" Style="{StaticResource Hint}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
                     <Border Style="{StaticResource Card}" Padding="4">
                         <DataGrid x:Name="HistoryList" ItemsSource="{Binding History}" SelectedItem="{Binding Selected}" SelectionChanged="OnHistoryChosen" MouseDoubleClick="OnHistoryDoubleClick" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
-                                  RowStyle="{StaticResource BookRow}" ColumnHeaderStyle="{StaticResource ListHeader}" GridLinesVisibility="None" Background="Transparent" BorderThickness="0" SelectionMode="Extended" CanUserAddRows="False" CanUserDeleteRows="False" AutomationProperties.Name="읽은 이력">
+                                  RowStyle="{StaticResource HistoryRow}" ColumnHeaderStyle="{StaticResource ListHeader}" GridLinesVisibility="None" Background="Transparent" BorderThickness="0" SelectionMode="Extended" CanUserAddRows="False" CanUserDeleteRows="False" AutomationProperties.Name="읽은 이력">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="제목" Binding="{Binding Title, Mode=OneTime}" Width="3*" MinWidth="120" ElementStyle="{StaticResource CellText}" />
                                 <DataGridTextColumn Header="저자" Binding="{Binding Authors, Mode=OneTime}" Width="1.4*" MinWidth="64" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="형식" Binding="{Binding Format, Mode=OneTime}" Width="68" MinWidth="68" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="상태" Binding="{Binding StateText, Mode=OneTime}" Width="76" MinWidth="76" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="진행" Binding="{Binding PercentText, Mode=OneTime}" SortMemberPath="Percent" Width="68" MinWidth="68" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="시작한 날" Binding="{Binding Book.Started, Mode=OneTime, StringFormat=yyyy-MM-dd}" Width="106" MinWidth="106" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="마지막 읽은 날" Binding="{Binding Book.Last, Mode=OneTime, StringFormat=yyyy-MM-dd}" Width="116" MinWidth="116" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="다 읽은 날" Binding="{Binding Finished, Mode=OneTime, StringFormat=yyyy-MM-dd}" Width="106" MinWidth="106" ElementStyle="{StaticResource CellText}" />
-                                <DataGridTextColumn Header="읽은 시간" Binding="{Binding TimeText, Mode=OneTime}" SortMemberPath="Book.Time" Width="106" MinWidth="106" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTemplateColumn Header="형식" SortMemberPath="Format" Width="68" MinWidth="68">
+                                    <DataGridTemplateColumn.CellTemplate><DataTemplate><ContentControl Content="{Binding Format, Mode=OneTime}" ContentTemplate="{StaticResource FormatBadge}" Focusable="False" VerticalAlignment="Center" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="상태" SortMemberPath="StateText" Width="84" MinWidth="84">
+                                    <DataGridTemplateColumn.CellTemplate><DataTemplate><Border Style="{StaticResource Pill}" Tag="{Binding StateTone, Mode=OneTime}"><TextBlock Text="{Binding StateText, Mode=OneTime}" FontWeight="SemiBold" /></Border></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="진행" SortMemberPath="Percent" Width="150" MinWidth="110">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="2,0,12,0">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText, Mode=OneTime}" Width="40" TextAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                                <ProgressBar x:Name="Bar" Value="{Binding Percent, Mode=OneTime}" Maximum="100" Height="7" VerticalAlignment="Center" Foreground="{DynamicResource ChartExpected}" AutomationProperties.Name="읽은 정도" />
+                                            </DockPanel>
+                                            <DataTemplate.Triggers><DataTrigger Binding="{Binding Book.IsReading}" Value="False"><Setter TargetName="Bar" Property="Foreground" Value="{DynamicResource ChartBar}" /></DataTrigger></DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="시작한 날" Binding="{Binding Book.Started, Mode=OneTime, StringFormat=yyyy-MM-dd}" Width="98" MinWidth="98" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="마지막 읽은 날" Binding="{Binding Book.Last, Mode=OneTime, StringFormat=yyyy-MM-dd}" Width="112" MinWidth="112" ElementStyle="{StaticResource CellText}" />
+                                <DataGridTextColumn Header="다 읽은 날" Binding="{Binding Finished, Mode=OneTime, StringFormat=yyyy-MM-dd}" Width="100" MinWidth="100" ElementStyle="{StaticResource FinishedDay}" />
+                                <DataGridTextColumn Header="읽은 시간" Binding="{Binding TimeText, Mode=OneTime}" SortMemberPath="Book.Time" Width="112" MinWidth="112" ElementStyle="{StaticResource CellText}" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </Border>
-                    <Border Grid.Column="1" Style="{StaticResource Card}" Width="250" Margin="12,0,0,0" Visibility="{Binding Selected, Converter={StaticResource VisibleIfPresent}}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="{Binding Selected.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                            <TextBlock DockPanel.Dock="Top" Text="날짜별 기록" Style="{StaticResource Hint}" Margin="0,2,0,6" />
-                            <TextBlock DockPanel.Dock="Top" Text="아직 읽은 시간이 없습니다.">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers><DataTrigger Binding="{Binding Days.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <ItemsControl ItemsSource="{Binding Days}" Focusable="False" AutomationProperties.Name="날짜별 기록">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <DockPanel Margin="0,3">
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Range, Mode=OneTime}" Style="{StaticResource Hint}" />
-                                                <TextBlock><Run Text="{Binding Day, Mode=OneTime}" /><Run Text=" " /><Run Text="{Binding Time, Mode=OneTime}" FontWeight="SemiBold" /></TextBlock>
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </DockPanel>
-                    </Border>
-                </Grid>
-            </Grid>
+                </DockPanel>
+                </TabItem>
+                <TabItem Header="독서 통계" Tag="{x:Static ui:SymbolRegular.DataTrending24}">
+                    <views:ReadingStatsView DataContext="{Binding Stats}" />
+                </TabItem>
+            </TabControl>
         </DockPanel>
 
         <!-- 펼친 책. 책 화면(WebView2)은 다른 것 위에 그려지므로 단추와 판은 옆과 위아래에 둔다. -->

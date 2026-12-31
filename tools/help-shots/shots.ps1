@@ -3,20 +3,20 @@
 $ErrorActionPreference='Stop'
 $Base=Split-Path (Split-Path $PSScriptRoot)
 $Out=Join-Path $Base 'src\BookShelfSorter.App\Assets\Help'
-if(-not $Exe){$Exe=Join-Path $Base 'src\BookShelfSorter.App\bin\Debug\net10.0-windows10.0.19041.0\BookShelfSorter.exe'}
+if(-not $Exe){$Exe=Join-Path $Base 'src\BookShelfSorter.App\bin\Debug\net10.0-windows10.0.19041.0\BookDen.exe'}
 . "$PSScriptRoot\lib.ps1"
 function B($n){In $root Button $n}
 function DetailsOf($r){$l=@();foreach($n in '장르 적용','시리즈로 묶기'){$l+=In $r Button $n};$l}
 
 function Do-Start{
- Snap 'start' $root @((In $root TabItem '실제 작업'),(In $root ComboBox '소스 폴더'),(In $root ComboBox '대상 폴더'),(B '바로 분류'),(B '장르 관리'),(B '설정'))
+ Snap 'start' $root @((In $root TabItem '책 분류'),(In $root ComboBox '소스 폴더'),(In $root ComboBox '대상 폴더'),(B '바로 분류'),(B '장르 관리'),(B '설정'))
  Snap 'folders' $root @((B '소스 폴더 찾기'),(B '대상 폴더 찾기')) @((In $root ComboBox '소스 폴더'),(In $root ComboBox '대상 폴더'),(B '소스 폴더 찾기'),(B '대상 폴더 찾기')) 46
 }
 function Do-Simulation{
- Tab $root '시뮬레이션'
+ Tab $root '분류 시뮬레이션'
  Snap 'sim-start' $root @((In $root RadioButton '빠른 시뮬레이션'),(In $root RadioButton '전체 시뮬레이션'),(In $root ComboBox '범위'),(B '시뮬레이션 시작'))
  Press $root '시뮬레이션 시작';Wait-Status '시뮬레이션 완료'
- Snap 'sim-result' $root @((In $root Tree '정리 후 폴더'),(In $root DataGrid '책 목록'),(B '결과 저장'),(B 'CSV로 내보내기'),(B '실제 작업으로 보내기'))
+ Snap 'sim-result' $root @((In $root Tree '정리 후 폴더'),(In $root DataGrid '책 목록'),(B '결과 저장'),(B 'CSV로 내보내기'),(B '책 분류로 보내기'))
 }
 function Do-Work{
  Press $root '바로 분류';Wait-Status '분류 완료'
@@ -31,20 +31,20 @@ function Do-Work{
  Pick (Row '셜록 홈즈 1.epub')
  Snap 'edit-series' $root @((In $root Edit '시리즈 이름'),(B '시리즈로 묶기'),(B '시리즈에서 풀기'),(B '시리즈 이름 변경')) @((In $root Image '표지'),(B '시리즈 이름 변경'),(B '시리즈로 묶기'),(In $root ComboBox '장르'),(B '장르 목록 편집')) 24
  Pick (Row '운수 좋은 날.epub');PickMore (Row '홍길동전.epub');Snap 'make-series' $root @((Row '홍길동전.epub'),(B '고른 책 시리즈로 묶기'))
- Open $root '고른 책 시리즈로 묶기';$c=Win '시리즈로 묶기 - Book Shelf Sorter';Type-In $c '묶을 시리즈 이름' '한국 소설 모음';Snap 'make-series-name' $c @((In $c Edit '묶을 시리즈 이름'),(In $c Button '이 이름으로 묶기'));Press $c '취소'
+ Open $root '고른 책 시리즈로 묶기';$c=Win '시리즈로 묶기 - BookDen';Type-In $c '묶을 시리즈 이름' '한국 소설 모음';Snap 'make-series-name' $c @((In $c Edit '묶을 시리즈 이름'),(In $c Button '이 이름으로 묶기'));Press $c '취소'
  $a=Row '운수 좋은 날.epub';Pick $a;Snap 'delete-books' $root @((Row '운수 좋은 날.epub'),(B '고른 책 삭제'))
  Open $root '고른 책 삭제';$c=Win '고른 책을 휴지통으로 보낼까요?';Snap 'delete-confirm' $c @((In $c Button '휴지통으로 보내기'));Press $c '취소'
- Open $root '중복 삭제';$w=Win '중복 골라 삭제 - Book Shelf Sorter';$x=$w.FindFirst('Descendants',(Cond ControlType $CT::ListItem)).FindFirst('Descendants',(Cond ControlType $CT::CheckBox));$x.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle();Start-Sleep -Milliseconds 400
+ Open $root '중복 삭제';$w=Win '중복 골라 삭제 - BookDen';$x=$w.FindFirst('Descendants',(Cond ControlType $CT::ListItem)).FindFirst('Descendants',(Cond ControlType $CT::CheckBox));$x.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle();Start-Sleep -Milliseconds 400
  Snap 'duplicates' $w @($x,(In $w CheckBox '모두 고르기'),(In $w Button '고른 책 삭제'))
  $w.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close();Start-Sleep -Milliseconds 700
- Open $root '유사 중복 비교';$w=Win '유사 중복 비교 - Book Shelf Sorter'
+ Open $root '유사 중복 비교';$w=Win '유사 중복 비교 - BookDen'
  Snap 'similar' $w @(@((In $w RadioButton '정리'),(In $w RadioButton '중복 폴더로'),(In $w RadioButton '지금 위치에 두기')),(In $w Button '고른 내용 적용'))
  $w.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close();Start-Sleep -Milliseconds 500
  $b=B '재분류';$b.SetFocus();$b.GetCurrentPattern($InvokeP::Pattern).Invoke();Start-Sleep -Milliseconds 900
  Snap 'reclassify-menu' $root @() @((B '바로 분류'),(B '재분류'),(In $root DataGrid '책 목록')) 14 -popup
 }
 function Do-Settings{
- Open $root '장르 관리';$w=Win '설정 - Book Shelf Sorter'
+ Open $root '장르 관리';$w=Win '설정 - BookDen'
  Snap 'genres' $w @((In $w List '장르 목록'),(In $w Edit '장르 이름'),(In $w Button '장르 추가'),(In $w Button '장르 이름 바꾸기'),(In $w Button '장르 삭제'),(In $w Button '장르 위로'))
  Type-In $w '장르 이름' '웹툰';Press $w '장르 추가'
  Snap 'genre-add' $w @((In $w Edit '장르 이름'),(In $w Button '장르 추가'),(Item (In $w List '장르 목록') '웹툰'))
@@ -63,8 +63,8 @@ function Do-Settings{
  Tab $w '폴더 감시';Snap 'watch' $w @((In $w Button '소스 폴더 감시'),(In $w Button '저장'))
  Tab $w '백업·복원';Snap 'backup' $w @((In $w Button '백업 저장'),(In $w Button '백업 불러오기'))
  Open $w '백업 저장';[Shots]::Dialog($p.Id,"$Drive\backup.json");Start-Sleep 1
- Press $w '취소';Open $root '장르 관리';$w=Win '설정 - Book Shelf Sorter';Type-In $w '장르 이름' '웹툰';Press $w '장르 추가';Press $w '저장'
- Open $root '설정';$w=Win '설정 - Book Shelf Sorter';Tab $w '백업·복원';Open $w '백업 불러오기';[Shots]::Dialog($p.Id,"$Drive\backup.json")
+ Press $w '취소';Open $root '장르 관리';$w=Win '설정 - BookDen';Type-In $w '장르 이름' '웹툰';Press $w '장르 추가';Press $w '저장'
+ Open $root '설정';$w=Win '설정 - BookDen';Tab $w '백업·복원';Open $w '백업 불러오기';[Shots]::Dialog($p.Id,"$Drive\backup.json")
  $c=Win '이 백업으로 복원할까요?';Snap 'restore' $c @((In $c Button '복원'));Press $c '취소';Press $w '취소'
 }
 # 책을 옮기는 부분이라 마지막에 혼자 찍는다.
@@ -76,7 +76,7 @@ function Do-Run{
  Open $root '되돌리기';$c=Win '마지막 작업을 되돌릴까요?';Snap 'undo' $c @((In $c Button '되돌리기'));Press $c '되돌리기';Wait-Status '되돌렸|되돌리기'
  if(-not (B '바로 분류')){Press $root '목록으로'};Press $root '바로 분류';Wait-Status '분류 완료'
  Open $root '정리 실행';$c=Win '책을 옮길까요?';Snap 'run-confirm' $c @((In $c Button '이동 실행'));Press $c '이동 실행';Wait-Status '정리가 끝났'
- Open $root '작업 기록';$w=Win '작업 기록 - Book Shelf Sorter';Snap 'history' $w @((In $w List '작업 목록'),(In $w DataGrid '파일별 기록'))
+ Open $root '작업 기록';$w=Win '작업 기록 - BookDen';Snap 'history' $w @((In $w List '작업 목록'),(In $w DataGrid '파일별 기록'))
  $w.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close();Start-Sleep -Milliseconds 500
  Tab $root '통계';Chip '통계 화면' '실행 결과';Snap 'stats-result' $root @((In $root List '통계 화면'),(In $root ComboBox '통계를 볼 작업'),(In $root List '통계 종류'))
  Chip '통계 화면' '서재';Wait-Status '서재';Snap 'stats-library' $root @((In $root List '통계 종류'),(In $root Custom '통계 차트'),(In $root DataGrid '통계 표'),(In $root DataGrid '통계 책 목록'))
@@ -85,7 +85,7 @@ function Do-Run{
 }
 function Do-Shelf{
  Tab $root '책장';$t=[Diagnostics.Stopwatch]::StartNew();while(-not (In $root Button '삼국지 시리즈 6권') -and $t.Elapsed.TotalSeconds -lt 20){Start-Sleep -Milliseconds 300};Start-Sleep 2
- Snap 'shelf' $root @((B '책장 폴더 고르기'),(In $root List '장르 탭'),(In $root Tree '책장 폴더'),(In $root Edit '책장 검색'),(B '삼국지 시리즈 6권'))
+ Snap 'shelf' $root @((B '책장 폴더 고르기'),(In $root List '장르 탭'),(In $root Tree '책장 폴더'),(In $root Edit '책장 검색'),(B '삼국지 시리즈 6권'),(B '책 정보 고정'))
  Press $root '삼국지 시리즈 6권';Start-Sleep 1;Snap 'shelf-stack' $root @((B '상위 폴더'),(B '삼국지 1권'))
  Press $root '삼국지 1권';Combo $root '옮길 장르' '만화';Combo $root '옮길 서브 장르' '교양·역사만화'
  Snap 'shelf-move' $root @((B '삼국지 1권'),@((In $root ComboBox '옮길 장르'),(In $root ComboBox '옮길 서브 장르'),(In $root ComboBox '옮길 세부 장르')),(B '이 분류로 이동'))
@@ -93,10 +93,10 @@ function Do-Shelf{
  Press $root '삼국지 2권';Snap 'shelf-delete' $root @((B '삼국지 2권'),(B '책장 책 삭제'))
  Chip '장르 탭' '미분류';Start-Sleep 1;Press $root '백범일지'
  Snap 'shelf-add-series' $root @((B '백범일지'),(B '책장 시리즈에 추가'))
- Open $root '책장 시리즈에 추가';$c=Win '시리즈에 추가 - Book Shelf Sorter';Pick (Item (In $c List '시리즈 목록') '삼국지, 소설 › 고전 › 동양고전');Snap 'shelf-add-series-pick' $c @((In $c Edit '시리즈 검색'),(In $c List '시리즈 목록'),(In $c Button '이 시리즈에 추가'));Press $c '취소'
+ Open $root '책장 시리즈에 추가';$c=Win '시리즈에 추가 - BookDen';Pick (Item (In $c List '시리즈 목록') '삼국지, 소설 › 고전 › 동양고전');Snap 'shelf-add-series-pick' $c @((In $c Edit '시리즈 검색'),(In $c List '시리즈 목록'),(In $c Button '이 시리즈에 추가'));Press $c '취소'
  CtrlPress $root '알 수 없는 책'
  Snap 'shelf-series' $root @((B '백범일지'),(B '책장 시리즈로 묶기'))
- Open $root '책장 시리즈로 묶기';$c=Win '시리즈로 묶기 - Book Shelf Sorter';Type-In $c '묶을 시리즈 이름' '나의 기록';Combo $c '시리즈 장르' '역사';Snap 'shelf-series-name' $c @((In $c Edit '묶을 시리즈 이름'),@((In $c ComboBox '시리즈 장르'),(In $c ComboBox '시리즈 서브 장르'),(In $c ComboBox '시리즈 세부 장르')),(In $c Button '이 이름으로 묶기'));Press $c '취소'
+ Open $root '책장 시리즈로 묶기';$c=Win '시리즈로 묶기 - BookDen';Type-In $c '묶을 시리즈 이름' '나의 기록';Combo $c '시리즈 장르' '역사';Snap 'shelf-series-name' $c @((In $c Edit '묶을 시리즈 이름'),@((In $c ComboBox '시리즈 장르'),(In $c ComboBox '시리즈 서브 장르'),(In $c ComboBox '시리즈 세부 장르')),(In $c Button '이 이름으로 묶기'));Press $c '취소'
  Chip '장르 탭' '전체';Start-Sleep 1
  Pick (In (In $root Tree '책장 폴더') TreeItem '소설');Pick (In (In $root Tree '책장 폴더') TreeItem '판타지');Start-Sleep -Milliseconds 700;Pick (In (In $root Tree '책장 폴더') TreeItem '정통 판타지');Start-Sleep 1
  Snap 'shelf-folder' $root @((In (In $root Tree '책장 폴더') TreeItem '정통 판타지'),(Id $root 'ShelfPlace'),(B '상위 폴더'))
@@ -120,8 +120,16 @@ function Do-Desk{
  Snap 'desk-marks' $root @((In $root List '책갈피와 형광펜 목록'),(B '표시 지우기'))
  Press $root '책에서 찾기';Type-In $root '찾을 글' '작은 불빛';Press $root '찾기 시작';Start-Sleep 2;Pick ((In $root List '찾은 곳').FindAll('Descendants',(Cond ControlType $CT::ListItem))[1]);Start-Sleep 1
  Snap 'desk-search' $root @((In $root Edit '찾을 글'),(In $root List '찾은 곳'),(B '읽던 곳으로 돌아가기'))
- Press $root '책 덮기';Start-Sleep 1;Pick ((In $root DataGrid '읽은 이력').FindFirst('Descendants',(Cond ControlType $CT::DataItem)));Start-Sleep 1
- Snap 'desk' $root @((B '등대섬 이야기 이어 읽기'),(B '등대섬 이야기 다 읽음으로 바꾸기'),(In $root DataGrid '읽은 이력'),(@(In $root Text '날짜별 기록')+@($root.FindAll('Descendants',(Cond ControlType $CT::Text))|?{$_.Current.Name -match '% → '})),(B '기록 지우기'))
+ Press $root '책 덮기';Start-Sleep 1
+ Snap 'desk' $root @(@((In $root TabItem '읽는 중'),(In $root TabItem '독서 통계')),(B '등대섬 이야기 이어 읽기'),(B '등대섬 이야기 다 읽음으로 바꾸기'))
+ Tab $root '읽은 이력';Start-Sleep 1;Pick ((In $root DataGrid '읽은 이력').FindFirst('Descendants',(Cond ControlType $CT::DataItem)));Start-Sleep 1
+ Snap 'desk-history' $root @((In $root DataGrid '읽은 이력'),(@(In $root Text '날짜별 기록')+@($root.FindAll('Descendants',(Cond ControlType $CT::Text))|?{$_.Current.Name -match '% → '})),(B '기록 지우기'))
+ Tab $root '독서 통계';Start-Sleep 1;$range=In $root List '통계 기간'
+ $texts={param($re)@($root.FindAll('Descendants',(Cond ControlType $CT::Text))|?{$_.Current.Name -match $re -and -not $_.Current.IsOffscreen})}
+ Snap 'desk-stats' $root @($range,@((& $texts '^(읽은 시간|읽은 날|이어서 읽은 날|읽은 책|남긴 표시)$')),@((& $texts '^(날짜별 읽은 시간|요일별 읽은 시간)$')))
+ [Shots]::Resize($h,[Shots]::Width($h),1420);Start-Sleep 1
+ $root.FindFirst('Descendants',(Cond AutomationId 'Scroller')).GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(-1,100);Start-Sleep 1
+ Snap 'desk-stats-more' $root @((In $root List '많이 읽은 순서의 기준'),@((& $texts '^다 읽을 때까지')),@((& $texts '^독서 달력')),@((& $texts '^다 읽은 책 \(')))
 }
 function Do-Watch{
  $src=Join-Path "$Drive\" '내려받은 책';$more=Join-Path "$Drive\" '새 책'

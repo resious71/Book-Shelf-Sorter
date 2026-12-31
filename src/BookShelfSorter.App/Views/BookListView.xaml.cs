@@ -47,27 +47,33 @@ public partial class BookListView : UserControl
 
     // ── 자동 스크롤 (R73) ──
 
+    /// <summary>사용자가 목록을 만진 뒤 따라가지 않고 기다리는 시간.</summary>
+    private const long HoldMs = 10_000;
+    private long _touchedAt = -HoldMs;
+    private bool IsHeld => Environment.TickCount64 - _touchedAt < HoldMs || BookList.IsMouseCaptureWithin;
+
     private void OnFollow(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(BookListViewModel.IsFollowing)) _touchedAt = -HoldMs; // 다시 켜면 바로 따라간다.
         if (e.PropertyName is nameof(BookListViewModel.CurrentRow) or nameof(BookListViewModel.IsFollowing)) Follow();
         if (e.PropertyName == nameof(BookListViewModel.CurrentRow) && sender is BookListViewModel { CurrentRow: null }) ReturnToTop();
     }
 
     private void Follow()
     {
-        if (IsVisible && DataContext is BookListViewModel { IsFollowing: true, CurrentRow: { } row } && BookList.Items.PassesFilter(row)) BookList.ScrollIntoView(row);
+        if (IsVisible && !IsHeld && DataContext is BookListViewModel { IsFollowing: true, CurrentRow: { } row } && BookList.Items.PassesFilter(row)) BookList.ScrollIntoView(row);
     }
 
     /// <summary>끝나면 처음부터 확인할 수 있게 맨 위로 돌아간다. 직접 스크롤했거나 책을 골랐으면 그대로 둔다.</summary>
     private void ReturnToTop() => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
     {
-        if (IsVisible && DataContext is BookListViewModel { IsFollowing: true, CurrentRow: null } && BookList.SelectedItem is null && BookList.Items.Count > 0) BookList.ScrollIntoView(BookList.Items[0]);
+        if (IsVisible && !IsHeld && DataContext is BookListViewModel { IsFollowing: true, CurrentRow: null } && BookList.SelectedItem is null && BookList.Items.Count > 0) BookList.ScrollIntoView(BookList.Items[0]);
     });
 
-    /// <summary>사용자가 목록을 직접 움직이면 다른 곳으로 끌고 가지 않는다.</summary>
+    /// <summary>사용자가 목록을 직접 움직이면 잠시 다른 곳으로 끌고 가지 않는다. 따라가기 자체는 켜 둔다.</summary>
     private void OnUserScroll(object sender, System.Windows.Input.InputEventArgs e)
     {
-        if (DataContext is BookListViewModel { CurrentRow: not null } model) model.IsFollowing = false;
+        if (DataContext is BookListViewModel { CurrentRow: not null }) _touchedAt = Environment.TickCount64;
     }
 
     private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

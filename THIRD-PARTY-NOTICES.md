@@ -1,6 +1,6 @@
 # 오픈소스 고지 (Third-party notices)
 
-`BookShelfSorter.exe`에는 .NET 런타임(MIT, © .NET Foundation and Contributors, https://github.com/dotnet/runtime)과 아래 라이브러리가 들어 있습니다. 각 라이브러리의 저작권은 해당 저작자에게 있습니다.
+`BookDen.exe`에는 .NET 런타임(MIT, © .NET Foundation and Contributors, https://github.com/dotnet/runtime)과 아래 라이브러리가 들어 있습니다. 각 라이브러리의 저작권은 해당 저작자에게 있습니다.
 
 | 이름 | 버전 | 라이선스 | 저작권·만든 이 | 주소 |
 |---|---|---|---|---|

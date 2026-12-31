@@ -27,6 +27,7 @@ secrets.*
 *.sqlite3
 *.db
 BookShelfSorter_*
+BookDen_*
 
 # 빌드 결과
 bin/

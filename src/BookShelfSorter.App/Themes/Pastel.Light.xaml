@@ -36,4 +36,58 @@
     <SolidColorBrush x:Key="FormatComic" Color="#6B4FB8" />
     <SolidColorBrush x:Key="FormatOther" Color="#5F6368" />
     <SolidColorBrush x:Key="FormatInk" Color="#FFFFFF" />
+    <!-- 책장의 장르 탭(R105). Fill은 바탕, Line은 테두리, Strong은 고른 탭의 바탕, Ink는 고른 탭의 글자다. -->
+    <SolidColorBrush x:Key="GenreNoneFill" Color="#EDEDED" />
+    <SolidColorBrush x:Key="GenreNoneLine" Color="#CCCCCC" />
+    <SolidColorBrush x:Key="GenreNoneStrong" Color="#C4C4C4" />
+    <SolidColorBrush x:Key="Genre0Fill" Color="#E0EEFB" />
+    <SolidColorBrush x:Key="Genre0Line" Color="#B3CDE6" />
+    <SolidColorBrush x:Key="Genre0Strong" Color="#A0C6E9" />
+    <SolidColorBrush x:Key="Genre1Fill" Color="#FBE0EA" />
+    <SolidColorBrush x:Key="Genre1Line" Color="#E6B3C6" />
+    <SolidColorBrush x:Key="Genre1Strong" Color="#E9A0BB" />
+    <SolidColorBrush x:Key="Genre2Fill" Color="#E6FBE0" />
+    <SolidColorBrush x:Key="Genre2Line" Color="#BEE6B3" />
+    <SolidColorBrush x:Key="Genre2Strong" Color="#B1E9A0" />
+    <SolidColorBrush x:Key="Genre3Fill" Color="#E0E2FB" />
+    <SolidColorBrush x:Key="Genre3Line" Color="#B3B7E6" />
+    <SolidColorBrush x:Key="Genre3Strong" Color="#A0A7E9" />
+    <SolidColorBrush x:Key="Genre4Fill" Color="#FBE1E0" />
+    <SolidColorBrush x:Key="Genre4Line" Color="#E6B5B3" />
+    <SolidColorBrush x:Key="Genre4Strong" Color="#E9A4A0" />
+    <SolidColorBrush x:Key="Genre5Fill" Color="#E0FBE5" />
+    <SolidColorBrush x:Key="Genre5Line" Color="#B3E6BC" />
+    <SolidColorBrush x:Key="Genre5Strong" Color="#A0E9AE" />
+    <SolidColorBrush x:Key="Genre6Fill" Color="#E9E0FB" />
+    <SolidColorBrush x:Key="Genre6Line" Color="#C4B3E6" />
+    <SolidColorBrush x:Key="Genre6Strong" Color="#B9A0E9" />
+    <SolidColorBrush x:Key="Genre7Fill" Color="#FBEDE0" />
+    <SolidColorBrush x:Key="Genre7Line" Color="#E6CBB3" />
+    <SolidColorBrush x:Key="Genre7Strong" Color="#E9C3A0" />
+    <SolidColorBrush x:Key="Genre8Fill" Color="#E0FBF0" />
+    <SolidColorBrush x:Key="Genre8Line" Color="#B3E6D2" />
+    <SolidColorBrush x:Key="Genre8Strong" Color="#A0E9CD" />
+    <SolidColorBrush x:Key="Genre9Fill" Color="#F4E0FB" />
+    <SolidColorBrush x:Key="Genre9Line" Color="#DAB3E6" />
+    <SolidColorBrush x:Key="Genre9Strong" Color="#D8A0E9" />
+    <SolidColorBrush x:Key="Genre10Fill" Color="#FBF8E0" />
+    <SolidColorBrush x:Key="Genre10Line" Color="#E6E1B3" />
+    <SolidColorBrush x:Key="Genre10Strong" Color="#E9E2A0" />
+    <SolidColorBrush x:Key="Genre11Fill" Color="#E0F9FB" />
+    <SolidColorBrush x:Key="Genre11Line" Color="#B3E3E6" />
+    <SolidColorBrush x:Key="Genre11Strong" Color="#A0E5E9" />
+    <SolidColorBrush x:Key="Genre12Fill" Color="#FBE0F5" />
+    <SolidColorBrush x:Key="Genre12Line" Color="#E6B3DC" />
+    <SolidColorBrush x:Key="Genre12Strong" Color="#E9A0DB" />
+    <SolidColorBrush x:Key="Genre13Fill" Color="#F2FBE0" />
+    <SolidColorBrush x:Key="Genre13Line" Color="#D4E6B3" />
+    <SolidColorBrush x:Key="Genre13Strong" Color="#D0E9A0" />
+    <SolidColorBrush x:Key="GenreInk" Color="#1B1B1B" />
+    <!-- 독서 달력(R108). 오래 읽은 날일수록 바탕에서 멀어지는 한 가지 색이다. -->
+    <SolidColorBrush x:Key="Heat0" Color="#EDF0F4" />
+    <SolidColorBrush x:Key="Heat1" Color="#C9DFF8" />
+    <SolidColorBrush x:Key="Heat2" Color="#8DBDF0" />
+    <SolidColorBrush x:Key="Heat3" Color="#4A90DD" />
+    <SolidColorBrush x:Key="Heat4" Color="#1C5A92" />
+    <SolidColorBrush x:Key="HeatLine" Color="#00FFFFFF" />
 </ResourceDictionary>

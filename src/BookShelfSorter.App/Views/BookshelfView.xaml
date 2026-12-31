@@ -12,7 +12,38 @@
                 <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
             </Style.Triggers>
         </Style>
+        <!-- 장르마다 다른 파스텔 색(R105). 고른 탭은 더 진한 색과 굵은 글자, 테두리로 알린다. -->
         <Style x:Key="ShelfChip" TargetType="ListBoxItem" BasedOn="{StaticResource ChipItem}">
+            <Setter Property="views:GenreTone.Key" Value="{Binding Tone, Mode=OneTime}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Box" CornerRadius="15" Padding="13,5,13,6" BorderThickness="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{Binding (views:GenreTone.Strong), RelativeSource={RelativeSource TemplatedParent}}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource GenreInk}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                            </Trigger>
+                            <!-- 끌고 있는 책을 놓을 수 있는 곳(R92) -->
+                            <Trigger Property="Tag" Value="Drop">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource SelectFill}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource SelectLine}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsDropTarget}" Value="True"><Setter Property="Tag" Value="Drop" /></DataTrigger>
             </Style.Triggers>
@@ -107,6 +138,21 @@
             </Border>
             <Border CornerRadius="10" Padding="14,8" BorderThickness="1" Background="{DynamicResource TargetFill}" BorderBrush="{DynamicResource TargetLine}">
                 <DockPanel>
+                    <ToggleButton DockPanel.Dock="Right" IsChecked="{Binding IsDetailsPinned}" Margin="6,0,0,0" ToolTip="책을 고르지 않아도 오른쪽의 책 정보를 늘 띄워 둡니다." AutomationProperties.Name="책 정보 고정">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="Pin24" FontSize="16" Margin="0,0,6,0" Foreground="{Binding Foreground, ElementName=PinText}" />
+                            <TextBlock x:Name="PinText" Text="책 정보 고정">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDetailsPinned}" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </ToggleButton>
                     <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon ArrowSync24}" Margin="6,0,0,0" Command="{Binding RefreshCommand}" ToolTip="바뀐 책만 다시 읽습니다. 파일은 바꾸지 않습니다." AutomationProperties.Name="책장 새로 고침" />
                     <ui:Button DockPanel.Dock="Right" Content="대상 폴더" Margin="6,0,0,0" Command="{Binding OpenTargetCommand}" ToolTip="정리한 책이 있는 대상 폴더를 봅니다." AutomationProperties.Name="대상 폴더 보기" />
                     <ui:Button DockPanel.Dock="Right" Content="폴더 고르기" Icon="{ui:SymbolIcon FolderOpen24}" Margin="10,0,0,0" Click="OnBrowse" ToolTip="책장에서 볼 폴더를 고릅니다. 폴더를 끌어다 놓아도 됩니다." AutomationProperties.Name="책장 폴더 고르기" />
@@ -245,10 +291,17 @@
                 </DockPanel>
             </Border>
             <!-- 고른 책의 정보 -->
-            <Border Grid.Column="3" Width="270" Margin="14,0,0,0" Style="{StaticResource Card}" Visibility="{Binding HasSelection, Converter={StaticResource VisibleIfTrue}}">
-                <DockPanel>
+            <Border Grid.Column="3" Width="270" Margin="14,0,0,0" Style="{StaticResource Card}" Visibility="{Binding HasDetails, Converter={StaticResource VisibleIfTrue}}">
+                <Grid>
+                <!-- 고정해 두고 아직 책을 고르지 않았을 때 (R104) -->
+                <StackPanel VerticalAlignment="Center" Visibility="{Binding HasSelection, Converter={StaticResource VisibleIfFalse}}">
+                    <ui:SymbolIcon Symbol="BookOpen24" FontSize="32" Opacity="0.35" HorizontalAlignment="Center" />
+                    <TextBlock Text="책을 고르면 여기에 정보가 나옵니다." Style="{StaticResource Hint}" TextAlignment="Center" Margin="0,12,0,0" AutomationProperties.AutomationId="ShelfDetailsHint" />
+                </StackPanel>
+                <DockPanel Visibility="{Binding HasSelection, Converter={StaticResource VisibleIfTrue}}">
                     <DockPanel DockPanel.Dock="Top">
-                        <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}" Appearance="Transparent" Command="{Binding CloseDetailsCommand}" ToolTip="책 정보 닫기" AutomationProperties.Name="책 정보 닫기" />
+                        <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}" Appearance="Transparent" Command="{Binding CloseDetailsCommand}" ToolTip="책 정보 닫기" AutomationProperties.Name="책 정보 닫기"
+                                   Visibility="{Binding IsDetailsPinned, Converter={StaticResource VisibleIfFalse}}" />
                         <TextBlock Text="{Binding ChosenText}" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.AutomationId="ShelfChosen" />
                     </DockPanel>
                     <UniformGrid DockPanel.Dock="Bottom" Rows="1" Margin="0,10,-6,0">
@@ -305,6 +358,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
+                </Grid>
             </Border>
         </Grid>
         <views:JobProgressBar Grid.Row="2" DataContext="{Binding Job}" Margin="0,12,0,0" Visibility="{Binding IsRunning, Converter={StaticResource VisibleIfTrue}}" />

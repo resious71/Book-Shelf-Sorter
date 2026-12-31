@@ -12,7 +12,7 @@ namespace BookShelfSorter.App.ViewModels;
 /// <summary>실제 작업의 순서 표시(R27).</summary>
 public sealed record StepItem(string Number, string Name, bool IsCurrent, bool IsFirst);
 
-/// <summary>실제 작업 탭의 실행, 이어서 하기, 되돌리기. 파일을 옮기는 기능은 책장의 분류 이동(R83)까지 모두 여기서 시작한다(R56).</summary>
+/// <summary>책 분류 탭의 실행, 이어서 하기, 되돌리기. 파일을 옮기는 기능은 책장의 분류 이동(R83)까지 모두 여기서 시작한다(R56).</summary>
 public sealed partial class ExecutionViewModel : ObservableObject
 {
     private readonly MainViewModel _main;
@@ -268,7 +268,7 @@ public sealed partial class ExecutionViewModel : ObservableObject
     private const string UndoTitle = "되돌리는 중";
 
     /// <param name="showList">목록의 책을 옮기는 중이라, 목록에서 지금 옮기는 책을 보여줄 수 있는지 여부(R73).</param>
-    /// <param name="isShelf">책장에서 시작해, 결과를 실제 작업 탭 대신 책장에 보여주는지 여부.</param>
+    /// <param name="isShelf">책장에서 시작해, 결과를 책 분류 탭 대신 책장에 보여주는지 여부.</param>
     /// <returns>파일을 하나라도 처리했을 수 있으면 true.</returns>
     private async Task<bool> RunAsync(string title, Func<RunControl, IProgress<JobProgress>, Action<string, ItemState?>?, WorkJob> work, RunControl? control = null, bool showList = false, bool isShelf = false)
     {

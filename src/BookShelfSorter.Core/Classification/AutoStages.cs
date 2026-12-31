@@ -19,6 +19,8 @@ public interface IAutoStage
     bool Accepts(BookItem book) => true;
     /// <summary>끝난 뒤 사용자에게 알릴 문제. 없으면 빈 문자열.</summary>
     string Report => "";
+    /// <summary>단계 안에서 하는 일이 바뀔 때 부를 곳. 알릴 것이 없는 단계는 쓰지 않는다.</summary>
+    Action<string>? DetailChanged { get => null; set { } }
 
     /// <param name="done">확인을 마친 책을 알린다. 판별하지 못했으면 null을 넘긴다.</param>
     Task RunAsync(IReadOnlyList<BookItem> books, GenreCatalog catalog, Action<BookItem, StageResult?> done, CancellationToken ct);

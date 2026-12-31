@@ -65,8 +65,22 @@ public sealed partial class BookshelfViewModel : ObservableObject
     [ObservableProperty] public partial IReadOnlyList<ShelfRow> Rows { get; set; } = [];
     /// <summary>선반 하나에 꽂을 권수. 창의 너비에 맞춘다.</summary>
     [ObservableProperty] public partial int Columns { get; set; } = 5;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection))] public partial ShelfCell? Selected { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection), nameof(HasDetails))] public partial ShelfCell? Selected { get; set; }
     public bool HasSelection => Selected is not null;
+    /// <summary>책 정보 판을 보여줄지 여부.</summary>
+    public bool HasDetails => HasSelection || IsDetailsPinned;
+    /// <summary>책을 고르지 않아도 책 정보 판을 띄워 둔다(R104).</summary>
+    public bool IsDetailsPinned
+    {
+        get => main.Settings.PinShelfDetails;
+        set
+        {
+            if (value == IsDetailsPinned) return;
+            main.SaveSettings(main.Settings with { PinShelfDetails = value });
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasDetails));
+        }
+    }
     [ObservableProperty] public partial ImageSource? Cover { get; set; }
 
     /// <summary>다른 책장이나 다른 책을 보게 되어 맨 위로 올라가야 할 때 알린다.</summary>
@@ -599,7 +613,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         Notice = "";
         if (ShelfMove.FindRoot(Folder, main.Target, books) is not { } root)
         {
-            Notice = "대상 폴더 밖의 책이 섞여 있어 옮길 수 없습니다. 대상 폴더에 있는 책만 고르거나, 밖의 책은 [실제 작업] 탭에서 정리해 주세요.";
+            Notice = "대상 폴더 밖의 책이 섞여 있어 옮길 수 없습니다. 대상 폴더에 있는 책만 고르거나, 밖의 책은 [책 분류] 탭에서 정리해 주세요.";
             return;
         }
         MovePlan plan;
@@ -646,7 +660,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(UndoMoveCommand))] public partial bool CanUndoMove { get; set; }
     private bool CanUndoNow => CanUndoMove && main.Execution?.UndoCommand.CanExecute(null) == true;
 
-    /// <summary>방금 옮긴 책을 되돌린다. 실제 작업 탭의 [되돌리기]와 같다.</summary>
+    /// <summary>방금 옮긴 책을 되돌린다. 책 분류 탭의 [되돌리기]와 같다.</summary>
     [RelayCommand(CanExecute = nameof(CanUndoNow))]
     private Task UndoMoveAsync() => main.Execution.UndoCommand.ExecuteAsync(null);
 

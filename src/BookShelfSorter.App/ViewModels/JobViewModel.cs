@@ -31,14 +31,15 @@ public sealed partial class JobViewModel(string name) : ObservableObject
         _last = progress;
         IsIndeterminate = progress.Total is null;
         CurrentFile = progress.CurrentFile ?? "";
+        var stage = progress.Detail.Length > 0 ? $"{progress.Stage} · {progress.Detail}" : progress.Stage;
         if (progress.Total is { } total)
         {
             Percent = total == 0 ? 100 : 100 * (progress.Fraction ?? (double)progress.Done / total);
-            Text = $"{(IsPaused ? "일시정지" : progress.Stage)}  {progress.Done:N0} / {total:N0}권 ({Math.Floor(Percent):0}%){(IsPaused ? "" : RemainingText(progress.Remaining))}";
+            Text = $"{(IsPaused ? "일시정지" : stage)}  {progress.Done:N0} / {total:N0}권 ({Math.Floor(Percent):0}%){(IsPaused ? "" : RemainingText(progress.Remaining))}";
         }
         else
         {
-            Text = $"{progress.Stage}  {progress.Done:N0}개";
+            Text = $"{stage}  {progress.Done:N0}개";
         }
     }
 

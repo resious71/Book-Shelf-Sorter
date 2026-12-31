@@ -94,6 +94,8 @@
     </Style>
     <Style x:Key="Pages" TargetType="TabControl">
         <Setter Property="ItemContainerStyle" Value="{StaticResource PageTab}" />
+        <!-- 누른 단추가 꺼지면 포커스가 탭 전체로 옮겨 온다. 그때 화면 둘레에 테두리를 그리지 않는다. 탭 하나하나의 포커스 표시는 PageTab에 있다. -->
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabControl">

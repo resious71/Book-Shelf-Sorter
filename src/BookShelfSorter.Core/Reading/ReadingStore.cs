@@ -19,6 +19,11 @@ public enum MarkKind { Bookmark, Highlight }
 /// <param name="Text">고른 글이나 그 쪽의 첫 글.</param>
 public sealed record ReadingMark(long Id, MarkKind Kind, int Chapter, int First, int Last, double Progress, string Text, string Memo, string Color, DateTime Saved);
 
+/// <summary>모든 책의 기록. 통계를 낼 때 쓴다(R108).</summary>
+public sealed record ReadingLog(IReadOnlyList<ReadingBook> Books, ILookup<long, ReadingDay> Days, IReadOnlyList<LoggedMark> Marks);
+
+public readonly record struct LoggedMark(MarkKind Kind, bool HasMemo, DateTime Saved);
+
 /// <summary>하루 동안 읽은 기록.</summary>
 public sealed record ReadingDay(DateTime Day, TimeSpan Time, double From, double To);
 
@@ -139,6 +144,24 @@ public sealed class ReadingStore(string dataDirectory)
         while (reader.Read())
             days.Add(new ReadingDay(DateTime.ParseExact(reader.GetString(0), "yyyy-MM-dd", CultureInfo.InvariantCulture), TimeSpan.FromSeconds(reader.GetInt64(1)), reader.GetDouble(2), reader.GetDouble(3)));
         return days;
+    }
+
+    /// <summary>통계에 쓸 모든 기록.</summary>
+    public ReadingLog Log()
+    {
+        var books = List();
+        if (!_data.Exists) return new ReadingLog(books, Array.Empty<(long, ReadingDay)>().ToLookup(x => x.Item1, x => x.Item2), []);
+        using var db = _data.Open();
+        var days = new List<(long Book, ReadingDay Day)>();
+        using (var command = Query(db, "SELECT book,day,seconds,first,last FROM reading_days ORDER BY day"))
+        using (var reader = command.ExecuteReader())
+            while (reader.Read())
+                days.Add((reader.GetInt64(0), new ReadingDay(DateTime.ParseExact(reader.GetString(1), "yyyy-MM-dd", CultureInfo.InvariantCulture), TimeSpan.FromSeconds(reader.GetInt64(2)), reader.GetDouble(3), reader.GetDouble(4))));
+        var marks = new List<LoggedMark>();
+        using (var command = Query(db, "SELECT kind,memo<>'',saved FROM reading_marks"))
+        using (var reader = command.ExecuteReader())
+            while (reader.Read()) marks.Add(new LoggedMark((MarkKind)reader.GetInt32(0), reader.GetInt32(1) != 0, Local(reader.GetInt64(2))));
+        return new ReadingLog(books, days.ToLookup(x => x.Book, x => x.Day), marks);
     }
 
     /// <summary>모든 책을 합쳐 <paramref name="from"/>부터 읽은 시간.</summary>

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:vm="clr-namespace:BookShelfSorter.App.ViewModels"
-        Title="설정 - Book Shelf Sorter" Width="900" Height="700" MinWidth="780" MinHeight="560"
+        Title="설정 - BookDen" Width="900" Height="700" MinWidth="780" MinHeight="560"
         WindowStartupLocation="CenterOwner" ExtendsContentIntoTitleBar="True" ShowInTaskbar="False">
     <ui:FluentWindow.Resources>
         <Style x:Key="IconButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
@@ -227,7 +227,7 @@
                                              AutomationProperties.Name="온라인 도서 정보 사용" />
                             <StackPanel>
                                 <TextBlock Text="온라인 도서 정보 사용" />
-                                <TextBlock Style="{StaticResource Hint}" Text="파일 정보로 알 수 없거나 제목으로만 추정한 책을 찾습니다. ISBN, 제목, 저자만 보내고 책 본문은 보내지 않습니다. 스캔한 PDF는 앞쪽 몇 쪽을 PC 안에서 읽어 찾은 제목이나 ISBN만 보냅니다. 끄면 실제 작업의 분류에서 외부에 연결하지 않습니다." />
+                                <TextBlock Style="{StaticResource Hint}" Text="파일 정보로 알 수 없거나 제목으로만 추정한 책을 찾습니다. ISBN, 제목, 저자만 보내고 책 본문은 보내지 않습니다. 스캔한 PDF는 앞쪽 몇 쪽을 PC 안에서 읽어 찾은 제목이나 ISBN만 보냅니다. 끄면 책을 분류할 때 외부에 연결하지 않습니다." />
                             </StackPanel>
                         </DockPanel>
                     </Border>

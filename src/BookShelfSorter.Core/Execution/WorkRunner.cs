@@ -63,7 +63,7 @@ public sealed class WorkRunner(string dataDirectory, WorkOptions? options = null
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new IOException("다른 Book Shelf Sorter 창에서 작업 중입니다.", e);
+            throw new IOException("다른 BookDen 창에서 작업 중입니다.", e);
         }
     }
 

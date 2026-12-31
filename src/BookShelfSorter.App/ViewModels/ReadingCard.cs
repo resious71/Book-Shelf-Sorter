@@ -22,6 +22,8 @@ public sealed partial class ReadingCard(ReadingBook book) : ObservableObject
     public double Percent => Math.Round(Book.Progress * 100);
     public string PercentText => $"{Percent:0}%";
     public string StateText => !Exists ? "파일 없음" : Book.IsReading ? "읽는 중" : "다 읽음";
+    /// <summary>상태의 색(R107). `Pill`의 Tag로 쓴다.</summary>
+    public string StateTone => !Exists ? "Caution" : Book.IsReading ? "Source" : "Target";
     public string LastText => $"{Describe(Book.Last)} 읽음";
     public string TimeText => FormatTime(Book.Time);
     public DateTime? Finished => Book.Finished;
