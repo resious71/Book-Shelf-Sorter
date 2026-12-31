@@ -4,6 +4,7 @@ using BookShelfSorter.Core.Library;
 using BookShelfSorter.Core.Metadata;
 using BookShelfSorter.Core.Models;
 using BookShelfSorter.Core.Planning;
+using BookShelfSorter.Core.Reading;
 using BookShelfSorter.Core.Scanning;
 using BookShelfSorter.Core.Series;
 using BookShelfSorter.Core.Storage;
@@ -378,6 +379,24 @@ public sealed class BookshelfTests : IDisposable
         Assert.Equal(["소설 용의 숲 2 1", "소설 용의 숲 2 1"], Tiles([.. all.Where(x => x is { Genre: "소설", Title: "용의 숲 2" })], ""));
         // 한 칸에 모은 책과 함께 옮기는 책이 같다.
         foreach (var stack in Bookshelf.Stack(all, "").Where(x => x.Count > 1)) Assert.Equal(stack, ShelfMove.WithSeries([stack[0]], all));
+    }
+
+    [Fact]
+    public async Task Reading_progress_of_a_series_is_the_average_of_its_volumes()
+    {
+        foreach (var x in new[] { "용의 숲 1", "용의 숲 2" }) Book($"books/소설/판타지/기타/용의 숲/{x}.epub", x);
+        _temp.Write("books/소설/판타지/기타/용의 숲/용의 숲 2.pdf", SampleBooks.Pdf(60));
+        var all = await Read();
+        ShelfReading Of(IReadOnlyList<ShelfBook> books, params (string File, double Progress, bool IsReading)[] log) => ShelfReading.Of(books, path => log.Where(x => path.EndsWith(x.File, StringComparison.Ordinal))
+            .Select(x => new ReadingBook(1, path, 1, "", "", "", x.Progress, default, default, null, x.IsReading, null, default)).FirstOrDefault());
+
+        Assert.Equal((3, 0.0, "", false, 2), (all.Count, Of(all).Progress, Of(all).Text, Of(all).IsFinished, Of(all).Volumes));
+        var some = Of(all, ("1.epub", 0.3, false), ("2.epub", 0.1, true), ("2.pdf", 0.5, true)); // 다 읽음으로 바꾼 책은 1로 본다.
+        Assert.Equal((0.75, "75%", 1, false), (some.Progress, some.Text, some.Finished, some.IsFinished));
+        Assert.Equal("다 읽음", Of(all, ("1.epub", 1, false), ("2.pdf", 1, false)).Text);
+        // 끝까지 넘겼어도 다 읽음이 아니면 100%로 적지 않는다.
+        Assert.Equal("99%", Of([all[0]], ("1.epub", 1, true)).Text);
+        Assert.Equal("0%", Of([all[0]], ("1.epub", 0, true)).Text);
     }
 
     [Fact]

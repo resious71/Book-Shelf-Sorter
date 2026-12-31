@@ -81,7 +81,15 @@ public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : Observ
     public string Tip => string.Join(Environment.NewLine, (IsSeries ? [Label, Authors, "누르면 모든 권을 봅니다. Ctrl을 누르고 누르면 시리즈 전체를 고릅니다."] : new[] { Title, Authors, Book.Series, Book.Format }).Where(x => x.Length > 0));
     /// <summary>표지가 없는 책을 구분하는 색. 같은 책은 늘 같은 색이다.</summary>
     public string Tone => (Title.Sum(x => x) % 3) switch { 0 => "Source", 1 => "Target", _ => "Series" };
-    [ObservableProperty] public partial ImageSource? Cover { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CoverStretch))] public partial ImageSource? Cover { get; set; }
+    /// <summary>표지 틀의 너비와 높이. 모든 책이 같다(R114).</summary>
+    public const double FrameWidth = 108, FrameHeight = 150;
+    private const double MaxCrop = 0.2;
+    /// <summary>비율이 틀과 비슷하면 가장자리를 조금 잘라 채우고, 많이 다르면 그림을 모두 보여준다.</summary>
+    public Stretch CoverStretch => Cover is { Width: > 0, Height: > 0 } x && x.Width / x.Height / (FrameWidth / FrameHeight) is var ratio && 1 - Math.Min(ratio, 1 / ratio) > MaxCrop ? Stretch.Uniform : Stretch.UniformToFill;
+    /// <summary>읽은 정도(R114).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ReadingTip))] public partial ShelfReading Reading { get; set; } = ShelfReading.None;
+    public string ReadingTip => !Reading.IsStarted ? "읽은 적 없음" : IsSeries && Reading.Volumes > 1 ? $"{Reading.Volumes:N0}권 중 {Reading.Finished:N0}권 다 읽음 · 전체의 {Reading.Progress * 100:0}%" : Reading.IsFinished ? "다 읽음" : $"{Reading.Text} 읽음";
     /// <summary>표지를 읽은 파일. 표지를 돌릴 때 이 파일로 기억한다(R109).</summary>
     public ScannedBook? CoverFile { get; private set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }

@@ -71,16 +71,14 @@ public partial class BookshelfView : UserControl
     /// <summary>표지와 선반의 크기를 정한다(R111). 글자 크기는 그대로 둔다.</summary>
     private void Resize(double scale)
     {
-        var (width, height) = (112 * scale, 150 * scale);
+        var (width, height) = (ShelfCell.FrameWidth * scale, ShelfCell.FrameHeight * scale);
         Resources["ShelfCoverWidth"] = width;
         Resources["ShelfCoverHeight"] = height;
-        Resources["ShelfBlankWidth"] = 100 * scale;
-        Resources["ShelfBlankHeight"] = 142 * scale;
         Resources["ShelfBlankText"] = 110 * scale;
-        Resources["ShelfCellWidth"] = _cellWidth = width + 20;
+        Resources["ShelfCellWidth"] = _cellWidth = width + 24;
         Resources["ShelfSlotHeight"] = height + 8;
         Resources["ShelfPlankTop"] = new Thickness(0, height + 5, 0, 0);
-        Resources["ShelfRowHeight"] = height + 92; // 표지 아래의 선반, 제목 두 줄, 저자 한 줄
+        Resources["ShelfRowHeight"] = height + 104; // 표지 아래의 선반, 읽은 정도, 제목 두 줄, 저자 한 줄
         CountColumns(Shelves.ActualWidth);
     }
 

@@ -68,6 +68,26 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="ReadingBar" TargetType="ProgressBar">
+            <Setter Property="Maximum" Value="1" />
+            <Setter Property="Height" Value="6" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" CornerRadius="3" Background="{DynamicResource ShelfPlank}" Opacity="0.45" />
+                            <Border x:Name="PART_Indicator" CornerRadius="3" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Reading.IsFinished}" Value="True"><Setter Property="Foreground" Value="{DynamicResource TargetInk}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="ShelfBook" TargetType="Button">
             <Setter Property="Width" Value="{DynamicResource ShelfCellWidth}" />
             <Setter Property="Cursor" Value="Hand" />
@@ -85,14 +105,17 @@
                                             <Border CornerRadius="3,6,6,3" BorderThickness="1" Margin="12,0,-10,9" Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}" />
                                             <Border CornerRadius="3,6,6,3" BorderThickness="1" Margin="6,0,-5,4" Background="{DynamicResource SeriesFill}" BorderBrush="{DynamicResource SeriesLine}" />
                                         </Grid>
-                                        <Border Style="{StaticResource BlankCover}" Tag="{Binding Tone}" Width="{DynamicResource ShelfBlankWidth}" Height="{DynamicResource ShelfBlankHeight}">
+                                        <Border Style="{StaticResource BlankCover}" Tag="{Binding Tone}" Width="{DynamicResource ShelfCoverWidth}" Height="{DynamicResource ShelfCoverHeight}">
                                             <Border.Visibility><Binding Path="Cover" Converter="{StaticResource HiddenIfPresent}" /></Border.Visibility>
                                             <Grid>
                                                 <Border Width="7" HorizontalAlignment="Left" Background="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=Border, AncestorLevel=2}}" />
                                                 <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" FontSize="13" FontWeight="SemiBold" Margin="13,10,7,10" VerticalAlignment="Center" MaxHeight="{DynamicResource ShelfBlankText}" />
                                             </Grid>
                                         </Border>
-                                        <Image Source="{Binding Cover}" Stretch="Uniform" MaxWidth="{DynamicResource ShelfCoverWidth}" MaxHeight="{DynamicResource ShelfCoverHeight}" VerticalAlignment="Bottom" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <!-- 표지는 비율이 달라도 모두 같은 크기의 틀에 담는다 (R114) -->
+                                        <Border Width="{DynamicResource ShelfCoverWidth}" Height="{DynamicResource ShelfCoverHeight}" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" ClipToBounds="True" Visibility="{Binding Cover, Converter={StaticResource VisibleIfPresent}}">
+                                            <Image Source="{Binding Cover}" Stretch="{Binding CoverStretch}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        </Border>
                                         <ContentControl Content="{Binding SeriesBadge, Mode=OneTime}" ContentTemplate="{StaticResource FormatBadge}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,5,0,0"
                                                         Visibility="{Binding SeriesBadge, Mode=OneTime, Converter={StaticResource VisibleIfPresent}}" />
                                         <ItemsControl ItemsSource="{Binding Formats}" ItemTemplate="{StaticResource FormatBadge}" Focusable="False" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,5,0" />
@@ -103,7 +126,13 @@
                                     </Grid>
                                 </Border>
                             </Grid>
-                            <TextBlock Text="{Binding Title}" Margin="5,22,5,0" FontSize="14" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" MaxHeight="40" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            <!-- 읽은 정도 (R114) -->
+                            <DockPanel Width="{DynamicResource ShelfCoverWidth}" Height="17" Margin="0,14,0,3" Background="Transparent" ToolTip="{Binding ReadingTip}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Reading.Text}" FontSize="11.5" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Visibility="{Binding Reading.Text, Converter={StaticResource VisibleIfPresent}}" />
+                                <ProgressBar Style="{StaticResource ReadingBar}" Value="{Binding Reading.Progress, Mode=OneWay}" AutomationProperties.Name="읽은 정도" AutomationProperties.HelpText="{Binding ReadingTip}" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding Title}" Margin="5,0,5,0" FontSize="14" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" MaxHeight="40" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                             <TextBlock Text="{Binding Authors}" Margin="5,2,5,0" FontSize="12" TextTrimming="CharacterEllipsis" TextAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <ControlTemplate.Triggers>

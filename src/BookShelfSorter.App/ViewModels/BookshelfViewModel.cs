@@ -25,6 +25,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
     private const int MaxCovers = 300;
     private readonly LibraryStore _library;
     private readonly ReadingStore _reading;
+    private Dictionary<string, ReadingBook> _read = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>파일을 만든 때. 정렬할 때마다 디스크를 다시 읽지 않게 기억한다.</summary>
     private readonly ConcurrentDictionary<string, DateTime> _added = new(StringComparer.OrdinalIgnoreCase);
     private readonly LinkedList<ShelfCell> _covers = [];
@@ -102,7 +103,26 @@ public sealed partial class BookshelfViewModel : ObservableObject
     public void OnShown()
     {
         _ = ShowAsync();
+        _ = ShowReadingAsync();
         if (Order == ShelfOrder.Read) _ = FilterAsync(TimeSpan.Zero, moved: false); // 그사이 독서대에서 읽은 책을 앞으로 옮긴다.
+    }
+
+    /// <summary>책마다 읽은 정도를 독서대의 기록에서 가져온다(R114).</summary>
+    private async Task ShowReadingAsync()
+    {
+        try
+        {
+            var log = await Task.Run(_reading.List);
+            _read = new(StringComparer.OrdinalIgnoreCase);
+            foreach (var x in log) _read.TryAdd(x.Path, x);
+        }
+        catch (Exception e) when (IsStorageError(e)) { return; } // 읽지 못하면 앞에서 보여준 값을 그대로 둔다.
+        ApplyReading();
+    }
+
+    private void ApplyReading()
+    {
+        foreach (var cell in _cells.Values.Concat(_stacks.Values)) cell.Reading = ShelfReading.Of(cell.Volumes, _read.GetValueOrDefault);
     }
 
     // ── 정렬 (R112) ──
@@ -313,6 +333,8 @@ public sealed partial class BookshelfViewModel : ObservableObject
         });
         _books = books;
         HasBooks = books.Count > 0;
+        ApplyReading();
+        _ = ShowReadingAsync(); // 옮긴 책은 기록에서 새 위치를 다시 찾는다.
         _isReplacing = true;
         var genre = SelectedTab?.Genre;
         var before = Tabs.ToDictionary(x => x.Name);
