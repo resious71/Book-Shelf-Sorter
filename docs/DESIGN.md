@@ -1,7 +1,7 @@
 # BookDen 설계안
 
 - 상태: **승인됨** (2026-12-25, D1~D4 모두 추천안대로)
-- 기준: [REQUIREMENTS.md](REQUIREMENTS.md) R1~R118, [GENRES.md](GENRES.md)
+- 기준: [REQUIREMENTS.md](REQUIREMENTS.md) R1~R119, [GENRES.md](GENRES.md)
 - 외부 서비스와 가격은 2026-12-25에 확인했다. "추정"으로 표시한 값은 측정하거나 공식 확인한 값이 아니다.
 
 ## 1. 결정 사항
@@ -414,6 +414,7 @@ winget install Microsoft.DotNet.SDK.10
 | R116 | Online(`CoverFinder`, `OnlineClient.LoadCoverAsync`) | 책장의 [표지] 메뉴, `CoverSearchWindow` | 완료 후 추가 |
 | R117 | - | 독서대의 책 화면(`reader.js`, `reader.css`) | 완료 후 추가 |
 | R118 | Reading(`ReaderSettings.PenColor`) | 독서대 위쪽 막대(`DeskTool`), 책 화면(`reader.js`) | 완료 후 추가 |
+| R119 | Reading(`ReadingInk`, `reading_inks` 표, `ReaderSettings.InkColor`) | 독서대 위쪽 막대(`DeskTool.Ink`), 책 화면(`reader.js`의 펜과 지우개) | 완료 후 추가 |
 
 ## 12. 남은 위험
 

@@ -162,7 +162,7 @@ public partial class ReadingDeskView : UserControl
         var key = e.Key switch
         {
             Key.F11 => "F11", Key.Escape => "Escape", Key.F when isControl => "Ctrl+f", Key.T when isControl => "Ctrl+t", Key.B or Key.D when isControl => "Ctrl+b",
-            Key.H when isControl => "Ctrl+h", Key.M when isControl => "Ctrl+m", Key.E when isControl => "Ctrl+e",
+            Key.H when isControl => "Ctrl+h", Key.P when isControl => "Ctrl+p", Key.Z when isControl => "Ctrl+z", Key.M when isControl => "Ctrl+m", Key.E when isControl => "Ctrl+e",
             Key.OemPlus or Key.Add => "+", Key.OemMinus or Key.Subtract => "-", Key.D0 when isControl => "Ctrl+0", _ => "",
         };
         if (key.Length > 0) e.Handled = Model.Press(key);

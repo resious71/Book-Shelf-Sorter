@@ -79,15 +79,22 @@ public sealed partial class HeadingRow(int index, ReadHeading heading, bool canO
     [ObservableProperty] public partial bool IsCurrent { get; set; }
 }
 
-/// <summary>책갈피나 형광펜 한 줄.</summary>
-public sealed record MarkRow(ReadingMark Mark, string Heading)
+/// <summary>책갈피나 형광펜, 펜으로 쓴 메모 한 줄.</summary>
+/// <param name="Inks">가까이 쓴 획. 펜으로 쓴 메모가 아니면 비어 있다.</param>
+public sealed record MarkRow(ReadingMark Mark, string Heading, IReadOnlyList<ReadingInk> Inks)
 {
+    public static MarkRow Of(IReadOnlyList<ReadingInk> inks, string heading) =>
+        new(new ReadingMark(0, MarkKind.Highlight, inks[0].Chapter, inks[0].First, inks[0].First, inks[0].Progress, inks[0].Text, "", inks[0].Color, inks[0].Saved), heading, inks);
+
+    public bool IsInk => Inks.Count > 0;
+    public string KindName => IsInk ? "펜 " : IsBookmark ? "책갈피 " : "형광펜 ";
+    /// <summary>목록에 보이는 색.</summary>
+    public string Tone => (IsInk ? PenColor.Inks : PenColor.Highlights).FirstOrDefault(x => x.Key == Mark.Color)?.Tone ?? "#D9534F";
     public bool IsBookmark => Mark.Kind == MarkKind.Bookmark;
-    public string Text => Mark.Text.Length > 0 ? Mark.Text : "그림이 있는 쪽";
+    public string Text => Mark.Text.Length > 0 ? Mark.Text : IsInk ? "쪽에 쓴 메모" : "그림이 있는 쪽";
     public string Memo => Mark.Memo;
     public string Place => $"{Mark.Progress * 100:0}%{(Heading.Length > 0 ? $" · {Heading}" : "")}";
-    public string Color => Mark.Color;
-    public override string ToString() => $"{(IsBookmark ? "책갈피" : "형광펜")} {Text}";
+    public override string ToString() => $"{KindName}{Text}";
 }
 
 /// <summary>찾은 곳 한 줄.</summary>

@@ -14,10 +14,15 @@ namespace BookShelfSorter.App.ViewModels;
 public enum DeskPanel { None, Headings, Marks, Search, View }
 
 /// <summary>독서대의 읽기 도구(R118). 켜 둔 동안 글을 끌면 바로 적용한다.</summary>
-public enum DeskTool { None, Pen, Memo, Eraser }
+public enum DeskTool { None, Pen, Ink, Memo, Eraser }
 
-/// <summary>형광펜의 색 하나.</summary>
-public sealed record PenColor(string Key, string Name, string Tone);
+/// <summary>형광펜이나 펜의 색 하나.</summary>
+public sealed record PenColor(string Key, string Name, string Tone)
+{
+    public static IReadOnlyList<PenColor> Highlights { get; } = [new("yellow", "노랑", "#FFE066"), new("green", "초록", "#A5E3A0"), new("blue", "파랑", "#A3D2FF"), new("pink", "분홍", "#FFB8D1")];
+    public static IReadOnlyList<PenColor> Inks { get; } =
+        [new("black", "검정", "#222222"), new("red", "빨강", "#D92D20"), new("blue", "파랑", "#1D5FD1"), new("green", "초록", "#1E8E3E"), new("orange", "주황", "#E8750A"), new("purple", "보라", "#8A3FD1")];
+}
 
 /// <summary>독서대 탭(R98~R103). 책 파일은 읽기만 하고, 읽던 곳과 표시는 앱의 데이터 폴더에 저장한다.</summary>
 public sealed partial class ReadingDeskViewModel : ObservableObject
@@ -182,7 +187,7 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
             IsOpen = true; // 화면은 보여야 준비된다.
             if (await (PrepareScreen?.Invoke() ?? Task.FromResult<string?>("책 화면이 없습니다.")) is { } problem) throw new UnreadableBookException(problem);
             var book = await Task.Run(() => _store.Open(path, title, authors));
-            var marks = await Task.Run(() => _store.Marks(book.Id));
+            var (marks, inks) = await Task.Run(() => (_store.Marks(book.Id), _store.Inks(book.Id)));
             _content = content;
             _book = book;
             _session++;
@@ -200,10 +205,12 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
             (BackCount, IsSpeaking, IsBookmarked) = (0, false, false);
             _here = [];
             _titles = [];
-            ShowMarks(marks);
+            (_marks, _inks) = (marks, inks);
+            _lastInk = inks.Select(x => x.Id).DefaultIfEmpty().Max();
+            ShowMarks();
             Send(new
             {
-                type = "open", prefs = PrefsForScreen, marks = MarksForScreen, place = book.Place.Length > 0 ? JsonSerializer.Deserialize<JsonElement?>(book.Place) : null,
+                type = "open", prefs = PrefsForScreen, marks = MarksForScreen, inks = InksForScreen, place = book.Place.Length > 0 ? JsonSerializer.Deserialize<JsonElement?>(book.Place) : null,
                 book = new { @base = BaseAddress, kind = content.Kind.ToString(), rtl = IsRightToLeft, chapters = content.Chapters.Select(x => new { path = x.Path, weight = x.Weight }) },
             });
             Shown?.Invoke();
@@ -387,6 +394,11 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
                 Store(() => _store.RemoveMark((long)Number("id")));
                 ReloadMarks();
                 break;
+            case "ink":
+                Store(() => _store.AddInk(book.Id, new ReadingInk(0, (int)Number("c"), (int)Number("s"), Number("progress"), Text("text"), Text("color"), Text("path"), default)));
+                ReloadInks();
+                break;
+            case "unink": RemoveInks([.. message.GetProperty("ids").EnumerateArray().Select(x => x.GetInt64())]); break;
             case "hits": AddHits(message); break;
             case "voices":
                 VoiceNames = [AutoVoice, .. message.GetProperty("names").EnumerateArray().Select(x => x.GetString()!)];
@@ -437,6 +449,8 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
             case "ctrl+t": ShowPanelCommand.Execute(DeskPanel.Headings); break;
             case "ctrl+b" or "ctrl+d": ToggleBookmarkCommand.Execute(null); break;
             case "ctrl+h": UseToolCommand.Execute(DeskTool.Pen); break;
+            case "ctrl+p": UseToolCommand.Execute(DeskTool.Ink); break;
+            case "ctrl+z": UndoInk(); break;
             case "ctrl+m": UseToolCommand.Execute(DeskTool.Memo); break;
             case "ctrl+e": UseToolCommand.Execute(DeskTool.Eraser); break;
             case "+" or "=" or "ctrl++" or "ctrl+=": EnlargeCommand.Execute(null); break;
@@ -481,7 +495,7 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
         Headings = [.. headings.Select((x, i) => new HeadingRow(i, x, ChapterOf(x) >= 0))];
         _titles = [.. headings.Select(x => (x.Title, ChapterOf(x))).Where(x => x.Item2 >= 0)];
         HeadingsText = headings.Count == 0 ? "이 책에는 목차가 없습니다." : "";
-        ShowMarks([.. Marks.Select(x => x.Mark)]);
+        ShowMarks();
         Send(new { type = "headings", items = headings.Select(x => new { title = x.Title, c = ChapterOf(x), fragment = x.Fragment }) });
     }
 
@@ -496,9 +510,18 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
     [ObservableProperty] public partial IReadOnlyList<MarkRow> Marks { get; set; } = [];
     [ObservableProperty] public partial bool IsBookmarked { get; set; }
 
-    private object MarksForScreen => Marks.Select(x => new { id = x.Mark.Id, kind = x.Mark.Kind.ToString(), c = x.Mark.Chapter, s = x.Mark.First, e = x.Mark.Last, color = x.Mark.Color, memo = x.Mark.Memo });
+    private object MarksForScreen => _marks.Select(x => new { id = x.Id, kind = x.Kind.ToString(), c = x.Chapter, s = x.First, e = x.Last, color = x.Color, memo = x.Memo });
+    private object InksForScreen => _inks.Select(x => new { id = x.Id, c = x.Chapter, s = x.First, color = x.Color, path = x.Path });
 
-    private void ShowMarks(IReadOnlyList<ReadingMark> marks) => Marks = [.. marks.Select(x => new MarkRow(x, HeadingAt(x.Chapter)))];
+    private IReadOnlyList<ReadingMark> _marks = [];
+    private IReadOnlyList<ReadingInk> _inks = [];
+    /// <summary>책을 열었을 때 있던 마지막 획. 이보다 나중에 그은 획만 되돌린다.</summary>
+    private long _lastInk;
+
+    /// <summary>가까이 쓴 획은 같은 글자에 붙어 있으므로 한 줄로 묶는다.</summary>
+    private void ShowMarks() => Marks = [.. _marks.Select(x => new MarkRow(x, HeadingAt(x.Chapter), []))
+        .Concat(_inks.GroupBy(x => (x.Chapter, x.First)).Select(x => MarkRow.Of([.. x], HeadingAt(x.Key.Chapter))))
+        .OrderBy(x => x.Mark.Chapter).ThenBy(x => x.Mark.First)];
 
     /// <summary>목차의 제목과 그 제목이 있는 장.</summary>
     private List<(string Title, int Chapter)> _titles = [];
@@ -514,8 +537,29 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
     private void ReloadMarks()
     {
         if (_book is not { } book) return;
-        Store(() => ShowMarks(_store.Marks(book.Id)));
+        Store(() => _marks = _store.Marks(book.Id));
+        ShowMarks();
         Send(new { type = "marks", items = MarksForScreen });
+    }
+
+    private void ReloadInks()
+    {
+        if (_book is not { } book) return;
+        Store(() => _inks = _store.Inks(book.Id));
+        ShowMarks();
+        Send(new { type = "inks", items = InksForScreen });
+    }
+
+    private void RemoveInks(IReadOnlyList<long> ids)
+    {
+        Store(() => _store.RemoveInks(ids));
+        ReloadInks();
+    }
+
+    /// <summary>이번에 책을 열고 나서 그은 마지막 획을 지운다.</summary>
+    private void UndoInk()
+    {
+        if (_inks.MaxBy(x => x.Id) is { } last && last.Id > _lastInk) RemoveInks([last.Id]);
     }
 
     [RelayCommand]
@@ -538,7 +582,8 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
     /// <summary>같은 도구를 다시 누르면 끈다.</summary>
     [RelayCommand] private void UseTool(DeskTool tool) => Tool = Tool == tool ? DeskTool.None : tool;
 
-    public IReadOnlyList<PenColor> PenColors { get; } = [new("yellow", "노랑", "#FFE066"), new("green", "초록", "#A5E3A0"), new("blue", "파랑", "#A3D2FF"), new("pink", "분홍", "#FFB8D1")];
+    public IReadOnlyList<PenColor> PenColors => PenColor.Highlights;
+    public IReadOnlyList<PenColor> InkColors => PenColor.Inks;
     public PenColor PenColor
     {
         get => PenColors.FirstOrDefault(x => x.Key == Prefs.PenColor) ?? PenColors[0];
@@ -552,18 +597,37 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
         }
     }
 
-    private void SendTool() => Send(new { type = "tool", name = Tool.ToString(), color = PenColor.Key });
+    /// <summary>펜의 색(R119).</summary>
+    public PenColor InkColor
+    {
+        get => InkColors.FirstOrDefault(x => x.Key == Prefs.InkColor) ?? InkColors[0];
+        set
+        {
+            if (value is null || value.Key == Prefs.InkColor) return;
+            Prefs = Prefs with { InkColor = value.Key };
+            main.SaveSettings(main.Settings with { Reader = Prefs });
+            OnPropertyChanged();
+            SendTool();
+        }
+    }
+
+    private void SendTool() => Send(new { type = "tool", name = Tool.ToString(), color = PenColor.Key, ink = InkColor.Key });
 
     [RelayCommand]
     private void GoToMark(MarkRow? row)
     {
-        if (row is not null) Send(new { type = "show", c = row.Mark.Chapter, s = row.Mark.First, e = row.Mark.Last, isHit = false });
+        if (row is not null) Send(new { type = "show", c = row.Mark.Chapter, s = row.Mark.First, e = row.Mark.Last, isHit = false, ink = row.Inks.Select(x => x.Id).FirstOrDefault() });
     }
 
     [RelayCommand]
     private void RemoveMark(MarkRow? row)
     {
         if (row is null) return;
+        if (row.IsInk)
+        {
+            RemoveInks([.. row.Inks.Select(x => x.Id)]);
+            return;
+        }
         Store(() => _store.RemoveMark(row.Mark.Id));
         ReloadMarks();
     }

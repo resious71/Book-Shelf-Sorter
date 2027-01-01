@@ -19,6 +19,12 @@ public enum MarkKind { Bookmark, Highlight }
 /// <param name="Text">고른 글이나 그 쪽의 첫 글.</param>
 public sealed record ReadingMark(long Id, MarkKind Kind, int Chapter, int First, int Last, double Progress, string Text, string Memo, string Color, DateTime Saved);
 
+/// <summary>펜으로 그은 획 하나(R119).</summary>
+/// <param name="First">획이 붙어 있는 글자의 위치. 가까이 쓴 획은 같은 글자에 붙는다.</param>
+/// <param name="Text">붙어 있는 글.</param>
+/// <param name="Path">획의 모양. 화면이 만든 값을 그대로 담는다.</param>
+public sealed record ReadingInk(long Id, int Chapter, int First, double Progress, string Text, string Color, string Path, DateTime Saved);
+
 /// <summary>모든 책의 기록. 통계를 낼 때 쓴다(R108).</summary>
 public sealed record ReadingLog(IReadOnlyList<ReadingBook> Books, ILookup<long, ReadingDay> Days, IReadOnlyList<LoggedMark> Marks);
 
@@ -128,6 +134,7 @@ public sealed class ReadingStore(string dataDirectory)
         foreach (var id in ids)
         {
             DataFile.Run(db, transaction, "DELETE FROM reading_marks WHERE book=$a", id);
+            DataFile.Run(db, transaction, "DELETE FROM reading_inks WHERE book=$a", id);
             DataFile.Run(db, transaction, "DELETE FROM reading_days WHERE book=$a", id);
             DataFile.Run(db, transaction, "DELETE FROM reading_books WHERE id=$a", id);
         }
@@ -204,6 +211,32 @@ public sealed class ReadingStore(string dataDirectory)
     {
         using var db = _data.Open();
         DataFile.Run(db, null, "DELETE FROM reading_marks WHERE id=$a", id);
+    }
+
+    public IReadOnlyList<ReadingInk> Inks(long book)
+    {
+        using var db = _data.Open();
+        using var command = Query(db, "SELECT id,chapter,first,progress,text,color,path,saved FROM reading_inks WHERE book=$a ORDER BY chapter,first,id", book);
+        using var reader = command.ExecuteReader();
+        var inks = new List<ReadingInk>();
+        while (reader.Read())
+            inks.Add(new ReadingInk(reader.GetInt64(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetDouble(3), reader.GetString(4), reader.GetString(5), reader.GetString(6), Local(reader.GetInt64(7))));
+        return inks;
+    }
+
+    public void AddInk(long book, ReadingInk ink)
+    {
+        using var db = _data.Open();
+        DataFile.Run(db, null, "INSERT INTO reading_inks(book,chapter,first,progress,text,color,path,saved) VALUES($a,$b,$c,$d,$e,$f,$g,$h)",
+            book, ink.Chapter, ink.First, ink.Progress, ink.Text.Length > MaxText ? ink.Text[..MaxText] : ink.Text, ink.Color, ink.Path, DateTime.UtcNow.Ticks);
+    }
+
+    public void RemoveInks(IEnumerable<long> ids)
+    {
+        using var db = _data.Open();
+        using var transaction = db.BeginTransaction();
+        foreach (var id in ids) DataFile.Run(db, transaction, "DELETE FROM reading_inks WHERE id=$a", id);
+        transaction.Commit();
     }
 
     private static IEnumerable<(ReadingBook Book, long Modified)> Read(SqliteConnection db, string rest, params object[] values)

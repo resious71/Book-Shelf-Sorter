@@ -306,6 +306,31 @@ public sealed class ReadingTests : IDisposable
         Assert.True(File.Exists(path));
     }
 
+    /// <summary>펜으로 쓴 메모(R119).</summary>
+    [Fact]
+    public void Inks_are_kept_apart_from_marks_and_removed_with_the_record()
+    {
+        var (path, other) = (_temp.Write("a.txt", [1]), _temp.Write("b.txt", [1, 2]));
+        var (book, second) = (_store.Open(path, "제목", ""), _store.Open(other, "다른 책", ""));
+        var shape = "{\"g\":null,\"p\":[" + string.Join(',', Enumerable.Range(0, 4000)) + "]}";
+        _store.AddInk(book.Id, new ReadingInk(0, 2, 10, 0.5, new string('가', 5000), "red", shape, default));
+        _store.AddInk(book.Id, new ReadingInk(0, 1, 30, 0.2, "글", "blue", "{}", default));
+        _store.AddInk(second.Id, new ReadingInk(0, 0, 0, 0, "", "black", "{}", default));
+
+        var inks = _store.Inks(book.Id);
+        Assert.Equal([1, 2], inks.Select(x => x.Chapter));
+        Assert.Equal(("red", shape, 1000), (inks[1].Color, inks[1].Path, inks[1].Text.Length)); // 모양은 길어도 자르지 않는다.
+        Assert.Empty(_store.Marks(book.Id));
+        Assert.Empty(_store.Log().Marks);
+
+        _store.RemoveInks([inks[0].Id]);
+        Assert.Equal(inks[1].Id, Assert.Single(_store.Inks(book.Id)).Id);
+        _store.Remove([book.Id]);
+        Assert.Empty(_store.Inks(book.Id));
+        Assert.Single(_store.Inks(second.Id));
+        Assert.Equal([1], File.ReadAllBytes(path));
+    }
+
     [Fact]
     public void Nothing_is_created_before_the_first_book()
     {

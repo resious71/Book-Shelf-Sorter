@@ -49,6 +49,10 @@ internal sealed class DataFile
         CREATE TABLE IF NOT EXISTS reading_marks(
             id INTEGER PRIMARY KEY AUTOINCREMENT, book INTEGER NOT NULL, kind INTEGER NOT NULL, chapter INTEGER NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL,
             progress REAL NOT NULL, text TEXT NOT NULL, memo TEXT NOT NULL, color TEXT NOT NULL, saved INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS reading_inks(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, book INTEGER NOT NULL, chapter INTEGER NOT NULL, first INTEGER NOT NULL, progress REAL NOT NULL,
+            text TEXT NOT NULL, color TEXT NOT NULL, path TEXT NOT NULL, saved INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS reading_inks_book ON reading_inks(book);
         CREATE TABLE IF NOT EXISTS reading_days(
             book INTEGER NOT NULL, day TEXT NOT NULL, seconds INTEGER NOT NULL, first REAL NOT NULL, last REAL NOT NULL, PRIMARY KEY(book, day)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS cover_turns(

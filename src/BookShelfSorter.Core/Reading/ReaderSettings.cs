@@ -36,4 +36,6 @@ public sealed record ReaderSettings
     public double VoiceRate { get; init; } = 1;
     /// <summary>형광펜 도구의 색(R118).</summary>
     public string PenColor { get; init; } = "yellow";
+    /// <summary>펜의 색(R119).</summary>
+    public string InkColor { get; init; } = "red";
 }

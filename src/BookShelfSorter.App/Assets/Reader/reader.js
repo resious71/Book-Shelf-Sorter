@@ -2,6 +2,9 @@
 // 독서대의 읽기 화면. 책의 글은 스크립트를 막은 iframe 안에 두고, 쪽 나누기와 넘기기는 여기서 한다.
 const COLORS = { yellow: '#ffe066', green: '#a5e3a0', blue: '#a3d2ff', pink: '#ffb8d1' };
 const COLOR_NAMES = { yellow: '노랑', green: '초록', blue: '파랑', pink: '분홍' };
+/** 펜의 색. 뒤의 것은 어두운 배경에서 쓴다. */
+const INKS = { black: ['#222222', '#ece8e0'], red: ['#d92d20', '#ff7b70'], blue: ['#1d5fd1', '#7db0ff'], green: ['#1e8e3e', '#6fd18a'], orange: ['#e8750a', '#ffab57'], purple: ['#8a3fd1', '#c79bff'] };
+const INK_WIDTH = 2.4;
 const THEME = { Light: null, Sepia: { ink: '#4a3a24', link: '#8a4b14' }, Dark: { ink: '#d3d0ca', link: '#8ab8ff' } };
 const $ = id => document.getElementById(id);
 const port = $('port'), stage = $('stage'), bar = $('bar'), note = $('note'), busy = $('busy');
@@ -11,6 +14,7 @@ const sleep = ms => new Promise(done => setTimeout(done, ms));
 let book = null;      // { base, kind, chapters: [{path, weight}], rtl }
 let prefs = {};
 let marks = [], headings = [];
+let inks = [];        // 펜으로 그은 획(R119). { id, c, s, g, color, p }
 let views = [];       // 화면 뒤에 미리 준비해 두는 쪽도 들어 있다.
 let shown = [];       // 지금 보이는 쪽. 두 쪽 보기에서는 [왼쪽, 오른쪽]을 읽는 순서로 담는다.
 let place = { c: 0, p: 0 };
@@ -84,6 +88,10 @@ class View {
     this.el.innerHTML = '<div class="back"></div><div class="front"><div class="wrap"></div><div class="head"></div><div class="foot"></div><div class="gutter"></div><div class="ribbon" hidden></div><div class="shade"></div></div>';
     [this.back, this.front] = this.el.children;
     [this.wrap, this.head, this.foot, , this.ribbon, this.shade] = this.front.children;
+    this.ink = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.ink.setAttribute('class', 'ink');
+    this.ribbon.before(this.ink);
+    listenInk(this);
     this.frame = document.createElement('iframe');
     this.frame.setAttribute('sandbox', 'allow-same-origin'); // 책 안의 스크립트는 실행하지 않는다.
     this.frame.title = '책 본문';
@@ -92,7 +100,7 @@ class View {
     this.clear();
   }
   clear() {
-    this.c = -1; this.p = 0; this.pages = 1; this.letters = null; this.loading = null; this.stamp = '';
+    this.c = -1; this.p = 0; this.pages = 1; this.letters = null; this.loading = null; this.stamp = ''; this.inked = []; this.live = null;
   }
   get doc() { return this.frame.contentDocument; }
   get win() { return this.frame.contentWindow; }
@@ -232,6 +240,90 @@ class View {
     }
     return this.pages - 1;
   }
+  /** 글자가 있는 자리. 장의 처음부터 잰다. */
+  boxAt(offset) {
+    const { nodes, starts } = this.letters, root = this.doc.documentElement, range = this.doc.createRange();
+    for (let i = this.letters.indexAt(offset), from = offset - starts[i]; i < nodes.length; i++, from = 0) {
+      const length = nodes[i].data.length, at = Math.min(Math.max(0, from), Math.max(0, length - 1));
+      range.setStart(nodes[i], at);
+      range.setEnd(nodes[i], Math.min(length, at + 1));
+      let box = range.getClientRects()[0];
+      if (!box) { // 줄 끝의 빈칸은 자리가 없다.
+        range.setEnd(nodes[i], length);
+        box = range.getClientRects()[0];
+      }
+      if (box) return { x: box.left + root.scrollLeft, y: box.top + root.scrollTop };
+    }
+    return null;
+  }
+
+  // ── 펜으로 쓴 메모 ──
+  // 글 위주의 책에서는 가까운 글자에서 잰 거리로 담아, 글이 움직이면 따라간다. 글이 없는 쪽은 그 글자에서 몇 쪽 떨어졌는지(g)를 함께 담는다.
+
+  get inset() { return [parseFloat(this.wrap.style.left) || 0, parseFloat(this.wrap.style.top) || 0]; }
+  /** 획의 (0, 0)이 놓일 자리와 배율. 지금 쪽에 없으면 null. */
+  origin({ s, g }) {
+    if (!isFlow()) return { x: 0, y: 0, k: this.scale };
+    const k = prefs.fontSize / 100, [left, top] = this.inset, { scrollTop } = this.doc.documentElement;
+    if (g != null) {
+      const page = this.pageOf(s) + g;
+      if (isScroll()) return { x: left, y: page * this.height - scrollTop, k };
+      return Math.round(page) === this.p ? { x: left, y: top, k } : null;
+    }
+    const box = this.letters.length ? this.boxAt(s) : null;
+    if (!box) return null;
+    if (isScroll()) return { x: box.x, y: box.y - scrollTop, k };
+    const page = Math.floor((box.x + 2) / this.stride);
+    return page === this.p ? { x: left + box.x - Math.round(page * this.stride), y: top + box.y, k } : null;
+  }
+  /** 새 획을 붙일 글자. 이미 쓴 획의 가까이에 쓰면 같은 글자에 붙여, 글이 움직여도 글씨가 흩어지지 않게 한다. */
+  anchor(x, y) {
+    if (!isFlow()) return { s: 0, g: null };
+    const near = 36 * prefs.fontSize / 100;
+    const mate = this.inked.find(({ box }) => x > box[0] - near && x < box[2] + near && y > box[1] - near && y < box[3] + near);
+    if (mate) return { s: mate.ink.s, g: mate.ink.g };
+    const [left, top] = this.inset, { scrollTop } = this.doc.documentElement;
+    if (this.letters.length) {
+      const px = Math.min(Math.max(1, x - left), this.width - 2);
+      for (const dy of [0, -24, 24, -60, 60, -120, 120, -220, 220, -360, 360, -600, 600]) {
+        const py = Math.min(Math.max(1, y - top), this.height - 2) + dy;
+        if (py < 0 || py > this.height) continue;
+        const spot = this.doc.caretPositionFromPoint(px, py);
+        if (spot?.offsetNode.nodeType !== 3) continue;
+        const s = this.letters.offsetOf(spot.offsetNode, spot.offset);
+        if (s >= 0 && this.origin({ s, g: null })) return { s, g: null };
+      }
+    }
+    const s = this.letters.length ? Math.min(this.first(), this.letters.length - 1) : 0;
+    return { s, g: (isScroll() ? scrollTop / this.height : this.p) - this.pageOf(s) };
+  }
+  /** 글자 크기나 쪽이 바뀌어 쪽 밖으로 나간 글씨를 쪽 안으로 옮긴다. */
+  inside(at, [l, t, r, b]) {
+    if (!isFlow()) return at;
+    const w = isScroll() ? this.width : this.front.clientWidth, h = isScroll() ? Infinity : this.front.clientHeight, edge = INK_WIDTH;
+    const k = Math.min(at.k, (w - edge * 2) / Math.max(1, r - l), (h - edge * 2) / Math.max(1, b - t));
+    const fit = (x, low, high, most) => Math.max(edge - low * k, Math.min(x, most - edge - high * k));
+    return { x: fit(at.x, l, r, w), y: isScroll() ? at.y : fit(at.y, t, b, h), k };
+  }
+  paintInk() {
+    this.inked = [];
+    const paths = [];
+    if (this.c >= 0 && !this.blank && this.letters && (isFlow() ? this.height : this.scale))
+      for (const group of Object.values(Object.groupBy(inks.filter(x => x.c === this.c), x => `${x.s} ${x.g}`))) {
+        const raw = this.origin(group[0]);
+        if (!raw) continue;
+        const boxes = group.map(ink => bounds(ink.p)), at = this.inside(raw, [0, 1, 2, 3].map(i => Math[i < 2 ? 'min' : 'max'](...boxes.map(x => x[i]))));
+        group.forEach((ink, i) => {
+          const [l, t, r, b] = boxes[i];
+          this.inked.push({ ink, at, box: [at.x + l * at.k, at.y + t * at.k, at.x + r * at.k, at.y + b * at.k] });
+          paths.push(inkPath(this, ink.color, ink.p, at));
+        });
+      }
+    if (this.live) paths.push(this.live.path);
+    this.ink.replaceChildren(...paths);
+    this.ink.style.width = isScroll() && this.doc?.documentElement ? this.doc.documentElement.clientWidth + 'px' : ''; // 스크롤 막대는 덮지 않는다.
+  }
+
   /** 지금 쪽에서 처음 보이는 글자의 위치. */
   first() {
     if (!isFlow() || !this.letters.length) return 0;
@@ -261,6 +353,7 @@ class View {
   }
 
   paint() {
+    this.paintInk();
     if (!this.letters?.length || !this.win?.CSS?.highlights) return;
     const paints = {}, add = (name, first, last) => {
       if (last > first && first < this.letters.length) (paints[name] ??= []).push(this.letters.range(first, last));
@@ -285,9 +378,9 @@ function paintCss() {
 // ── 화면 배치 ──
 
 // 글을 놓는 쪽의 가장 큰 너비. 아주 넓은 화면에서 한 줄이 끝없이 길어지지 않게 한다.
-const TWO_WIDTH = 1150, ONE_WIDTH = 1100, SCROLL_WIDTH = 1000;
-/** 두 쪽 보기에서 가운데의 그늘과 글이 붙지 않게 안쪽에 더 두는 여백. */
-const INNER = 32;
+const TWO_WIDTH = 1300, ONE_WIDTH = 1100, SCROLL_WIDTH = 1000;
+/** 두 쪽 보기에서 가운데의 그늘과 글이 붙지 않게 안쪽에 더 두는 여백. 쪽이 넓을수록 넓다. */
+const innerOf = w => Math.round(Math.min(Math.max(w * .1, 48), 110));
 
 const isWide = () => port.clientWidth >= 1000 && port.clientWidth > port.clientHeight * 1.2;
 
@@ -305,18 +398,25 @@ function sizeOf() {
   const n = columns(), pw = port.clientWidth, ph = port.clientHeight;
   if (isScroll()) return { n, w: pw, h: ph, margin: [24, 48, 110][prefs.margin] };
   if (!isFlow()) return { n, w: (pw - 24) / n, h: ph - 20 };
-  const w = Math.floor(Math.min((pw - 32) / n, n === 2 ? TWO_WIDTH : ONE_WIDTH));
+  const w = Math.floor(Math.min((pw - (n === 2 ? 12 : 32)) / n, n === 2 ? TWO_WIDTH : ONE_WIDTH));
   // 넓어진 만큼 글이 넓어지도록 여백은 어느 너비부터 더 늘리지 않는다.
   const margin = Math.round(Math.min(w, 780) * [.055, .09, .14][prefs.margin]);
-  return { n, w, h: ph - 28, margin, inner: n === 2 ? margin + INNER : margin };
+  return { n, w, h: ph - 28, margin, inner: n === 2 ? margin + innerOf(w) : margin };
 }
 
 /** 쪽을 왼쪽이나 오른쪽 자리에 놓는다. */
 function put(view, side, size) {
+  arrange(view, side, size);
+  view.paintInk(); // 쪽의 자리와 여백이 정해져야 획의 자리를 안다.
+}
+function arrange(view, side, size) {
   const { n, w, h } = size, el = view.el;
   el.className = `page ${n === 2 ? side : 'only'}${isFlow() ? '' : ' fixed'}`;
   if (isFlow()) {
-    if (!isScroll()) Object.assign(view.wrap.style, { left: (el.classList.contains('right') ? size.inner : size.margin) + 'px', right: (el.classList.contains('left') ? size.inner : size.margin) + 'px' });
+    if (!isScroll()) {
+      const sides = { left: (el.classList.contains('right') ? size.inner : size.margin) + 'px', right: (el.classList.contains('left') ? size.inner : size.margin) + 'px' };
+      for (const part of [view.wrap, view.head, view.foot]) Object.assign(part.style, sides); // 장 제목과 쪽 번호도 글의 가운데에 둔다.
+    }
     stage.style.width = isScroll() ? '100%' : w * n + 'px';
     stage.style.height = h + 'px';
     stage.style.top = isScroll() ? 0 : '14px';
@@ -633,7 +733,10 @@ function onWheel(e) {
   }
   if (isScroll()) {
     const root = shown[0]?.doc.documentElement;
-    if (!root || (e.deltaY > 0 ? root.scrollTop + root.clientHeight < root.scrollHeight - 3 : root.scrollTop > 3)) return void (wheel = 0);
+    if (!root || (e.deltaY > 0 ? root.scrollTop + root.clientHeight < root.scrollHeight - 3 : root.scrollTop > 3)) {
+      if (e.view === window) root?.scrollBy(0, e.deltaY); // 펜을 켜면 입력을 받는 판이 글을 덮고 있다.
+      return void (wheel = 0);
+    }
   } else if (e.deltaY > 0 ? port.scrollTop + port.clientHeight < port.scrollHeight - 2 : port.scrollTop > 2) {
     if (e.view !== window) port.scrollBy(0, e.deltaY); // 확대한 쪽 안에서 굴렸다.
     return;
@@ -653,7 +756,12 @@ function listen(view) {
   doc.addEventListener('wheel', onWheel, { passive: false });
   doc.addEventListener('contextmenu', e => e.preventDefault());
   doc.addEventListener('dragstart', e => e.preventDefault());
-  doc.addEventListener('pointerdown', () => { hideBar(); post({ type: 'active' }); });
+  doc.addEventListener('pointerdown', e => {
+    hideBar();
+    post({ type: 'active' });
+    startRub(view, ...fromDoc(view, e));
+  });
+  doc.addEventListener('pointermove', e => { if (e.buttons) rub(view, ...fromDoc(view, e)); });
   doc.addEventListener('pointerup', () => setTimeout(() => onSelect(view), 0));
   doc.addEventListener('click', e => onClick(view, e));
   doc.addEventListener('submit', e => e.preventDefault());
@@ -661,6 +769,7 @@ function listen(view) {
   doc.addEventListener('scroll', () => {
     if (!isScroll()) return view.stride && view.settle(); // 글을 끌어 고르다가 쪽이 어긋나지 않게 한다.
     if (shown[0] !== view) return;
+    view.paintInk();
     hideBar();
     clearTimeout(timer);
     timer = setTimeout(() => { if (book && isScroll() && shown[0] === view && !waiting) settled(); }, 200);
@@ -675,6 +784,7 @@ function onClick(view, e) {
     if (href) follow(view, href);
     return;
   }
+  if (rubbed) return;
   if (!view.win.getSelection().isCollapsed || performance.now() - usedAt < 300) return;
   const mark = markAt(view, e.clientX, e.clientY);
   if (mark) {
@@ -683,7 +793,7 @@ function onClick(view, e) {
     if (tool === 'Memo') openNote();
     return;
   }
-  if (isScroll()) return;
+  if (isScroll() || tool === 'Eraser') return; // 지우려다 빗나가도 쪽이 넘어가지 않게 한다.
   const frame = view.frame.getBoundingClientRect(), x = frame.left + e.clientX * frame.width / view.frame.offsetWidth, ratio = x / innerWidth;
   if (ratio < .3) go(book.rtl ? 1 : -1);
   else if (ratio > .7) go(book.rtl ? -1 : 1);
@@ -713,16 +823,136 @@ document.addEventListener('keydown', onKey);
 port.addEventListener('wheel', onWheel, { passive: false });
 document.addEventListener('contextmenu', e => { if (e.target.localName !== 'textarea') e.preventDefault(); });
 port.addEventListener('click', e => {
-  if (e.target !== port && e.target !== stage || !book || isScroll()) return;
+  if (e.target !== port && e.target !== stage || !book || isScroll() || tool === 'Ink' || tool === 'Eraser') return;
   hideBar();
   go((e.clientX < innerWidth / 2) === book.rtl ? 1 : -1);
 });
 
+// ── 펜과 지우개 (R119) ──
+
+let rubbed = false, rubAt = null;
+const fromDoc = (view, e) => {
+  const [left, top] = view.inset, k = isFlow() ? 1 : view.scale;
+  return [left + e.clientX * k, top + e.clientY * k];
+};
+/** 쪽 밖으로 끌면 쪽의 끝에서 멈춘다. */
+const fromPage = (view, e) => {
+  const box = view.front.getBoundingClientRect(), keep = (x, most) => Math.min(Math.max(INK_WIDTH, x), most - INK_WIDTH);
+  return [keep(e.clientX - box.left, box.width), keep(e.clientY - box.top, box.height)];
+};
+
+function inkPath(view, color, p, { x, y, k }) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  // 만화의 그림은 어두운 배경에서도 그대로 밝다.
+  path.setAttribute('stroke', (INKS[color] ?? INKS.black)[prefs.theme === 'Dark' && (isFlow() || view.picture) ? 1 : 0]);
+  path.setAttribute('stroke-width', INK_WIDTH);
+  path.setAttribute('transform', `translate(${x} ${y}) scale(${k})`);
+  path.setAttribute('d', curve(p));
+  return path;
+}
+
+/** 획의 [왼쪽, 위, 오른쪽, 아래]. */
+function bounds(p) {
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i += 2) [box[0], box[1], box[2], box[3]] = [Math.min(box[0], p[i]), Math.min(box[1], p[i + 1]), Math.max(box[2], p[i]), Math.max(box[3], p[i + 1])];
+  return box;
+}
+
+/** 점 사이를 부드럽게 잇는다. */
+function curve(p) {
+  let d = `M${p[0]} ${p[1]}`;
+  if (p.length < 4) return d + 'l.01 0';
+  for (let i = 2; i < p.length - 2; i += 2) d += `Q${p[i]} ${p[i + 1]} ${(p[i] + p[i + 2]) / 2} ${(p[i + 1] + p[i + 3]) / 2}`;
+  return d + `L${p[p.length - 2]} ${p[p.length - 1]}`;
+}
+
+function listenInk(view) {
+  const round = x => Math.round(x * 10) / 10;
+  const end = e => {
+    const live = view.live;
+    if (live?.pointer !== e.pointerId) return;
+    view.live = null;
+    const { s, g, p, color, c } = live;
+    const text = isFlow() && g == null ? view.letters.text(s, s + 120).replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    inks.push({ id: 0, c, s, g, color, p });
+    view.paintInk();
+    post({ type: 'ink', c, s, color, text, path: JSON.stringify({ g, p }), progress: (before[c] + (view.letters?.length ? s / view.letters.length : 0) * book.chapters[c].weight) / total });
+  };
+  view.ink.addEventListener('pointerdown', e => {
+    if (tool !== 'Ink' || view.live || waiting || view.blank || !view.letters || e.button !== 0 && !(e.buttons & 32)) return;
+    e.preventDefault();
+    hideBar();
+    post({ type: 'active' });
+    view.ink.setPointerCapture(e.pointerId);
+    const [x, y] = fromPage(view, e);
+    if (e.buttons & 32) return startRub(view, x, y, true); // 터치펜의 지우개 쪽
+    const where = view.anchor(x, y), at = view.inked.find(({ ink }) => ink.s === where.s && ink.g === where.g)?.at ?? view.origin(where);
+    if (!at) return;
+    const p = [round((x - at.x) / at.k), round((y - at.y) / at.k)];
+    view.live = { ...where, c: view.c, at, p, color: inkColor, pointer: e.pointerId, path: inkPath(view, inkColor, p, at) };
+    view.ink.append(view.live.path);
+  });
+  view.ink.addEventListener('pointermove', e => {
+    if (e.buttons & 32) return rub(view, ...fromPage(view, e), true);
+    const live = view.live;
+    if (live?.pointer !== e.pointerId) return;
+    const moves = e.getCoalescedEvents?.() ?? [];
+    for (const move of moves.length ? moves : [e]) {
+      const [x, y] = fromPage(view, move), { at, p } = live, [nx, ny] = [round((x - at.x) / at.k), round((y - at.y) / at.k)];
+      if (Math.hypot(nx - p[p.length - 2], ny - p[p.length - 1]) * at.k >= 1.2) p.push(nx, ny);
+    }
+    live.path.setAttribute('d', curve(live.p));
+  });
+  view.ink.addEventListener('pointerup', end);
+  view.ink.addEventListener('pointercancel', end);
+  // 글이 없는 여백에 쓴 획도 지운다.
+  view.front.addEventListener('pointerdown', e => startRub(view, ...fromPage(view, e)));
+  view.front.addEventListener('pointermove', e => { if (e.buttons) rub(view, ...fromPage(view, e)); });
+}
+
+function startRub(view, x, y, isForced = false) {
+  if (!isForced && tool !== 'Eraser') return void (rubbed = false);
+  rubbed = false;
+  rubAt = null;
+  rub(view, x, y, isForced);
+}
+
+/** 지나간 자리의 획을 지운다. */
+function rub(view, x, y, isForced = false) {
+  if (!isForced && tool !== 'Eraser') return;
+  const from = rubAt ?? [x, y], steps = Math.ceil(Math.hypot(x - from[0], y - from[1]) / 6) || 1, gone = new Set();
+  rubAt = [x, y];
+  for (const { ink, at, box } of view.inked) {
+    for (let i = 0; i <= steps && !gone.has(ink); i++) {
+      const [qx, qy] = [from[0] + (x - from[0]) * i / steps, from[1] + (y - from[1]) * i / steps];
+      if (qx < box[0] - 8 || qx > box[2] + 8 || qy < box[1] - 8 || qy > box[3] + 8) continue;
+      if (distance(ink.p, (qx - at.x) / at.k, (qy - at.y) / at.k) * at.k <= 8) gone.add(ink);
+    }
+  }
+  if (!gone.size) return;
+  rubbed = true;
+  inks = inks.filter(ink => !gone.has(ink));
+  views.forEach(one => one.paintInk());
+  post({ type: 'unink', ids: [...gone].map(ink => ink.id) });
+}
+
+/** 점에서 획까지의 거리. */
+function distance(p, x, y) {
+  let least = Math.hypot(x - p[0], y - p[1]);
+  for (let i = 2; i < p.length; i += 2) {
+    const [ax, ay, dx, dy] = [p[i - 2], p[i - 1], p[i] - p[i - 2], p[i + 1] - p[i - 1]], t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    least = Math.min(least, Math.hypot(x - ax - t * dx, y - ay - t * dy));
+  }
+  return least;
+}
+
+const readInks = items => items.map(({ path, ...x }) => ({ ...x, ...JSON.parse(path) }));
+
 // ── 고른 글: 형광펜, 메모, 복사 ──
 
 let chosen = null, noticeTimer = 0;
-/** 켜 둔 읽기 도구(R118): None, Pen, Memo, Eraser. */
-let tool = 'None', penColor = 'yellow', usedAt = -1000;
+/** 켜 둔 읽기 도구(R118, R119): None, Pen, Ink, Memo, Eraser. */
+let tool = 'None', penColor = 'yellow', inkColor = 'red', usedAt = -1000;
 
 /** 마우스 모양으로 켜 둔 도구를 알린다. */
 function pointAs(view) {
@@ -732,6 +962,7 @@ function pointAs(view) {
     Memo: () => draw('<path fill="#fff3b0" d="M4 4h18v13l-5 5H4z"/><path fill="none" d="M8 9h10M8 13h8"/>', 4, 4),
     Eraser: () => draw('<path fill="#ffb8d1" d="M4 18 15 7l7 7-9 9H9z"/><path fill="none" d="M9 13l7 7"/>', 7, 21),
   }[tool];
+  view.ink.style.cursor = tool === 'Ink' ? draw(`<path fill="#fff" d="M7 17 19 5l4 4-12 12z"/><path fill="${INKS[inkColor][0]}" d="M7 17l4 4-7 3z"/>`, 4, 24) : '';
   if (view.doc?.documentElement) view.doc.documentElement.style.cursor = shape ? shape() : '';
 }
 
@@ -747,6 +978,7 @@ function markAt(view, x, y) {
 
 function onSelect(view) {
   const selection = view.win?.getSelection();
+  if (rubbed) return selection?.removeAllRanges(); // 획을 지우려고 끈 것이므로 그 아래의 형광펜은 남긴다.
   if (!selection || selection.isCollapsed || !selection.rangeCount || !view.letters?.length) return;
   const range = selection.getRangeAt(0);
   let s = view.letters.offsetOf(range.startContainer, range.startOffset), e = view.letters.offsetOf(range.endContainer, range.endOffset);
@@ -956,6 +1188,7 @@ const commands = {
     book = x.book;
     prefs = x.prefs;
     marks = x.marks;
+    inks = readInks(x.inks);
     before = [];
     total = 0;
     for (const chapter of book.chapters) {
@@ -987,10 +1220,11 @@ const commands = {
     views = shown = ahead = [];
     headings = [];
     marks = [];
+    inks = [];
     backs = [];
     place = { c: 0, p: 0 };
     zoom = 1;
-    tool = 'None';
+    document.body.dataset.tool = tool = 'None';
     book = hit = said = chosen = null;
     $('notice').hidden = true;
   },
@@ -1020,15 +1254,20 @@ const commands = {
   },
   /** 읽기 도구를 바꾼다. */
   tool(x) {
-    [tool, penColor] = [x.name, x.color];
+    [tool, penColor, inkColor] = [x.name, x.color, x.ink];
+    document.body.dataset.tool = tool;
     hideBar();
     for (const view of views) if (view.c >= 0) pointAs(view);
-    if (tool !== 'None' && shown.length && !shown.some(y => y?.letters?.length)) commands.notice({ text: '이 쪽에는 고를 수 있는 글이 없어 형광펜과 메모를 쓸 수 없습니다.' });
+    if ((tool === 'Pen' || tool === 'Memo') && shown.length && !shown.some(y => y?.letters?.length)) commands.notice({ text: '이 쪽에는 고를 수 있는 글이 없어 형광펜과 메모를 쓸 수 없습니다.' });
   },
   marks(x) {
     marks = x.items;
     views.forEach(y => y.paint());
     if (shown.length) run(settled);
+  },
+  inks(x) {
+    inks = readInks(x.items);
+    views.forEach(y => y.paintInk());
   },
   next: () => go(1),
   previous: () => go(-1),
@@ -1036,7 +1275,8 @@ const commands = {
   heading(x) { goTo(headings[x.index].c, view => fragmentPage(view, headings[x.index].fragment)); },
   show(x) {
     hit = x.isHit ? { c: x.c, s: x.s, e: x.e } : null;
-    goTo(x.c, view => view.pageOf(x.s)).then(() => views.forEach(y => y.paint()));
+    const g = inks.find(y => y.id === x.ink)?.g ?? 0; // 글이 없는 쪽에 쓴 메모
+    goTo(x.c, view => view.pageOf(x.s) + g).then(() => views.forEach(y => y.paint()));
   },
   back() {
     const at = backs.pop();

@@ -107,6 +107,22 @@
                 </DockPanel>
             </Border>
         </DataTemplate>
+        <!-- 형광펜과 펜의 색 하나 -->
+        <Style x:Key="ColorDot" TargetType="ListBoxItem">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTip" Value="{Binding Name}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Ring" Width="26" Height="26" Margin="2,0,0,0" CornerRadius="13" BorderThickness="2" BorderBrush="Transparent" Background="Transparent">
+                            <Ellipse Margin="3" Fill="{Binding Tone}" Stroke="#40000000" StrokeThickness="1" />
+                        </Border>
+                        <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" /></Trigger></ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <Grid>
         <!-- 읽는 중과 이력 -->
@@ -265,7 +281,7 @@
                             </Style>
                         </ui:Button.Style>
                     </ui:Button>
-                    <ListBox ItemsSource="{Binding PenColors}" SelectedItem="{Binding PenColor}" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="형광펜 색">
+                    <ListBox ItemsSource="{Binding PenColors}" SelectedItem="{Binding PenColor}" ItemContainerStyle="{StaticResource ColorDot}" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="형광펜 색">
                         <ListBox.Style>
                             <Style TargetType="ListBox">
                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -273,23 +289,22 @@
                             </Style>
                         </ListBox.Style>
                         <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem">
-                                <Setter Property="Cursor" Value="Hand" />
-                                <Setter Property="ToolTip" Value="{Binding Name}" />
-                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="ListBoxItem">
-                                            <Border x:Name="Ring" Width="26" Height="26" Margin="2,0,0,0" CornerRadius="13" BorderThickness="2" BorderBrush="Transparent" Background="Transparent">
-                                                <Ellipse Margin="3" Fill="{Binding Tone}" Stroke="#40000000" StrokeThickness="1" />
-                                            </Border>
-                                            <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" /></Trigger></ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
+                    </ListBox>
+                    <ui:Button Icon="{ui:SymbolIcon Edit24}" Command="{Binding UseToolCommand}" CommandParameter="{x:Static vm:DeskTool.Ink}" ToolTip="펜 (Ctrl+P). 켜 두고 쪽 위에 바로 쓰거나 그립니다. Ctrl+Z를 누르면 마지막 획을 되돌립니다." AutomationProperties.Name="펜 도구">
+                        <ui:Button.Style>
+                            <Style TargetType="ui:Button" BasedOn="{StaticResource Tool}">
+                                <Style.Triggers><DataTrigger Binding="{Binding Tool}" Value="Ink"><Setter Property="Appearance" Value="Primary" /><Setter Property="AutomationProperties.ItemStatus" Value="켜짐" /></DataTrigger></Style.Triggers>
                             </Style>
-                        </ListBox.ItemContainerStyle>
+                        </ui:Button.Style>
+                    </ui:Button>
+                    <ListBox ItemsSource="{Binding InkColors}" SelectedItem="{Binding InkColor}" ItemContainerStyle="{StaticResource ColorDot}" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="펜 색">
+                        <ListBox.Style>
+                            <Style TargetType="ListBox">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers><DataTrigger Binding="{Binding Tool}" Value="Ink"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </ListBox.Style>
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                     </ListBox>
                     <ui:Button Icon="{ui:SymbolIcon NoteEdit24}" Command="{Binding UseToolCommand}" CommandParameter="{x:Static vm:DeskTool.Memo}" ToolTip="메모 (Ctrl+M). 켜 두고 글을 끌면 바로 메모를 적습니다." AutomationProperties.Name="메모 도구">
                         <ui:Button.Style>
@@ -298,7 +313,7 @@
                             </Style>
                         </ui:Button.Style>
                     </ui:Button>
-                    <ui:Button Icon="{ui:SymbolIcon Eraser24}" Command="{Binding UseToolCommand}" CommandParameter="{x:Static vm:DeskTool.Eraser}" ToolTip="지우개 (Ctrl+E). 켜 두고 칠한 곳을 누르거나 끌면 형광펜과 메모를 지웁니다." AutomationProperties.Name="지우개 도구">
+                    <ui:Button Icon="{ui:SymbolIcon Eraser24}" Command="{Binding UseToolCommand}" CommandParameter="{x:Static vm:DeskTool.Eraser}" ToolTip="지우개 (Ctrl+E). 켜 두고 칠한 곳을 누르거나 끌면 형광펜, 펜, 메모를 지웁니다." AutomationProperties.Name="지우개 도구">
                         <ui:Button.Style>
                             <Style TargetType="ui:Button" BasedOn="{StaticResource Tool}">
                                 <Style.Triggers><DataTrigger Binding="{Binding Tool}" Value="Eraser"><Setter Property="Appearance" Value="Primary" /><Setter Property="AutomationProperties.ItemStatus" Value="켜짐" /></DataTrigger></Style.Triggers>
@@ -377,27 +392,20 @@
                             <Style TargetType="DockPanel" BasedOn="{StaticResource PanelPart}"><Style.Triggers><DataTrigger Binding="{Binding Panel}" Value="Marks"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style>
                         </DockPanel.Style>
                         <TextBlock DockPanel.Dock="Top" Text="책갈피와 형광펜" Style="{StaticResource Heading}" Margin="2,0,0,4" />
-                        <TextBlock DockPanel.Dock="Top" Text="위쪽의 형광펜이나 메모를 켜고 글을 끌면 표시를 남깁니다. 누르면 그 자리로 갑니다." Style="{StaticResource Hint}" Margin="2,0,0,8" />
+                        <TextBlock DockPanel.Dock="Top" Text="위쪽의 형광펜이나 메모를 켜고 글을 끌거나, 펜으로 쪽에 쓰면 표시를 남깁니다. 누르면 그 자리로 갑니다." Style="{StaticResource Hint}" Margin="2,0,0,8" />
                         <ListBox ItemsSource="{Binding Marks}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnMark" AutomationProperties.Name="책갈피와 형광펜 목록">
                             <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}"><Setter Property="Cursor" Value="Hand" /></Style></ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel>
                                         <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss16}" Appearance="Transparent" Padding="5" VerticalAlignment="Top" Command="{Binding DataContext.RemoveMarkCommand, RelativeSource={RelativeSource AncestorType=views:ReadingDeskView}}" CommandParameter="{Binding}" ToolTip="지우기" AutomationProperties.Name="표시 지우기" />
-                                        <Border x:Name="Tone" DockPanel.Dock="Left" Width="5" CornerRadius="2" Margin="0,2,9,2" Background="#D9534F" />
+                                        <Border DockPanel.Dock="Left" Width="5" CornerRadius="2" Margin="0,2,9,2" Background="{Binding Tone, Mode=OneTime}" />
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource Hint}"><Run x:Name="Kind" Text="형광펜 " /><Run Text="{Binding Place, Mode=OneTime}" /></TextBlock>
+                                            <TextBlock Style="{StaticResource Hint}"><Run Text="{Binding KindName, Mode=OneTime}" /><Run Text="{Binding Place, Mode=OneTime}" /></TextBlock>
                                             <TextBlock Text="{Binding Text, Mode=OneTime}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="58" />
                                             <TextBlock Text="{Binding Memo, Mode=OneTime}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,3,0,0" Foreground="{DynamicResource SeriesInk}" Visibility="{Binding Memo, Mode=OneTime, Converter={StaticResource VisibleIfPresent}}" />
                                         </StackPanel>
                                     </DockPanel>
-                                    <DataTemplate.Triggers>
-                                        <DataTrigger Binding="{Binding IsBookmark}" Value="True"><Setter TargetName="Kind" Property="Text" Value="책갈피 " /></DataTrigger>
-                                        <DataTrigger Binding="{Binding Color}" Value="yellow"><Setter TargetName="Tone" Property="Background" Value="#FFE066" /></DataTrigger>
-                                        <DataTrigger Binding="{Binding Color}" Value="green"><Setter TargetName="Tone" Property="Background" Value="#A5E3A0" /></DataTrigger>
-                                        <DataTrigger Binding="{Binding Color}" Value="blue"><Setter TargetName="Tone" Property="Background" Value="#A3D2FF" /></DataTrigger>
-                                        <DataTrigger Binding="{Binding Color}" Value="pink"><Setter TargetName="Tone" Property="Background" Value="#FFB8D1" /></DataTrigger>
-                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
