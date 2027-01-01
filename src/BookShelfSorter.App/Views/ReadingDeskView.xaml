@@ -252,11 +252,59 @@
                 <ui:Button Style="{StaticResource Tool}" DockPanel.Dock="Left" Content="독서대" Icon="{ui:SymbolIcon ArrowLeft24}" Command="{Binding CloseCommand}" ToolTip="책을 덮고 읽는 중인 책과 이력을 봅니다. 읽던 곳은 저장됩니다." AutomationProperties.Name="책 덮기" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <ui:Button Style="{StaticResource Tool}" Content="목차" Icon="{ui:SymbolIcon TextBulletListTree24}" Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:DeskPanel.Headings}" ToolTip="목차 (Ctrl+T)" AutomationProperties.Name="목차" />
-                    <ui:Button Style="{StaticResource Tool}" Content="표시" Icon="{ui:SymbolIcon Highlight24}" Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:DeskPanel.Marks}" ToolTip="책갈피와 형광펜, 메모" AutomationProperties.Name="책갈피와 형광펜" />
+                    <ui:Button Style="{StaticResource Tool}" Content="표시" Icon="{ui:SymbolIcon Notepad24}" Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:DeskPanel.Marks}" ToolTip="책갈피와 형광펜, 메모" AutomationProperties.Name="책갈피와 형광펜" />
                     <ui:Button Style="{StaticResource Tool}" Content="찾기" Icon="{ui:SymbolIcon Search24}" Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:DeskPanel.Search}" ToolTip="책 전체에서 찾기 (Ctrl+F)" AutomationProperties.Name="책에서 찾기" />
                     <ui:Button Style="{StaticResource Tool}" Content="보기" Icon="{ui:SymbolIcon TextFontSize24}" Command="{Binding ShowPanelCommand}" CommandParameter="{x:Static vm:DeskPanel.View}" ToolTip="글자, 배경, 쪽 보기 설정" AutomationProperties.Name="보기 설정" />
                     <ui:Button Style="{StaticResource Tool}" Icon="{ui:SymbolIcon ZoomOut24}" Command="{Binding ShrinkCommand}" ToolTip="작게 (-)" AutomationProperties.Name="작게" />
                     <ui:Button Style="{StaticResource Tool}" Icon="{ui:SymbolIcon ZoomIn24}" Command="{Binding EnlargeCommand}" ToolTip="크게 (+)" AutomationProperties.Name="크게" />
+                    <!-- 읽기 도구(R118) -->
+                    <ui:Button Icon="{ui:SymbolIcon Highlight24}" Command="{Binding UseToolCommand}" CommandParameter="{x:Static vm:DeskTool.Pen}" ToolTip="형광펜 (Ctrl+H). 켜 두고 글을 끌면 바로 칠합니다. 다시 누르거나 Esc를 누르면 끕니다." AutomationProperties.Name="형광펜 도구">
+                        <ui:Button.Style>
+                            <Style TargetType="ui:Button" BasedOn="{StaticResource Tool}">
+                                <Style.Triggers><DataTrigger Binding="{Binding Tool}" Value="Pen"><Setter Property="Appearance" Value="Primary" /><Setter Property="AutomationProperties.ItemStatus" Value="켜짐" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </ui:Button.Style>
+                    </ui:Button>
+                    <ListBox ItemsSource="{Binding PenColors}" SelectedItem="{Binding PenColor}" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="형광펜 색">
+                        <ListBox.Style>
+                            <Style TargetType="ListBox">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers><DataTrigger Binding="{Binding Tool}" Value="Pen"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </ListBox.Style>
+                        <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="ToolTip" Value="{Binding Name}" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Ring" Width="26" Height="26" Margin="2,0,0,0" CornerRadius="13" BorderThickness="2" BorderBrush="Transparent" Background="Transparent">
+                                                <Ellipse Margin="3" Fill="{Binding Tone}" Stroke="#40000000" StrokeThickness="1" />
+                                            </Border>
+                                            <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" /></Trigger></ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                    <ui:Button Icon="{ui:SymbolIcon NoteEdit24}" Command="{Binding UseToolCommand}" CommandParameter="{x:Static vm:DeskTool.Memo}" ToolTip="메모 (Ctrl+M). 켜 두고 글을 끌면 바로 메모를 적습니다." AutomationProperties.Name="메모 도구">
+                        <ui:Button.Style>
+                            <Style TargetType="ui:Button" BasedOn="{StaticResource Tool}">
+                                <Style.Triggers><DataTrigger Binding="{Binding Tool}" Value="Memo"><Setter Property="Appearance" Value="Primary" /><Setter Property="AutomationProperties.ItemStatus" Value="켜짐" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </ui:Button.Style>
+                    </ui:Button>
+                    <ui:Button Icon="{ui:SymbolIcon Eraser24}" Command="{Binding UseToolCommand}" CommandParameter="{x:Static vm:DeskTool.Eraser}" ToolTip="지우개 (Ctrl+E). 켜 두고 칠한 곳을 누르거나 끌면 형광펜과 메모를 지웁니다." AutomationProperties.Name="지우개 도구">
+                        <ui:Button.Style>
+                            <Style TargetType="ui:Button" BasedOn="{StaticResource Tool}">
+                                <Style.Triggers><DataTrigger Binding="{Binding Tool}" Value="Eraser"><Setter Property="Appearance" Value="Primary" /><Setter Property="AutomationProperties.ItemStatus" Value="켜짐" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </ui:Button.Style>
+                    </ui:Button>
                     <ui:Button Command="{Binding ToggleBookmarkCommand}" ToolTip="이 쪽에 책갈피를 꽂거나 뺍니다 (Ctrl+B)" AutomationProperties.Name="책갈피">
                         <ui:Button.Style>
                             <Style TargetType="ui:Button" BasedOn="{StaticResource Tool}">
@@ -329,7 +377,7 @@
                             <Style TargetType="DockPanel" BasedOn="{StaticResource PanelPart}"><Style.Triggers><DataTrigger Binding="{Binding Panel}" Value="Marks"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style>
                         </DockPanel.Style>
                         <TextBlock DockPanel.Dock="Top" Text="책갈피와 형광펜" Style="{StaticResource Heading}" Margin="2,0,0,4" />
-                        <TextBlock DockPanel.Dock="Top" Text="글을 끌어서 고르면 형광펜과 메모를 남길 수 있습니다. 누르면 그 자리로 갑니다." Style="{StaticResource Hint}" Margin="2,0,0,8" />
+                        <TextBlock DockPanel.Dock="Top" Text="위쪽의 형광펜이나 메모를 켜고 글을 끌면 표시를 남깁니다. 누르면 그 자리로 갑니다." Style="{StaticResource Hint}" Margin="2,0,0,8" />
                         <ListBox ItemsSource="{Binding Marks}" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="OnMark" AutomationProperties.Name="책갈피와 형광펜 목록">
                             <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource ListRow}"><Setter Property="Cursor" Value="Hand" /></Style></ListBox.ItemContainerStyle>
                             <ListBox.ItemTemplate>

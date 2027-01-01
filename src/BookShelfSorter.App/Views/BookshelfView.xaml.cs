@@ -30,6 +30,15 @@ public partial class BookshelfView : UserControl
 
     private BookshelfViewModel Model => (BookshelfViewModel)DataContext;
 
+    /// <summary>표지 메뉴를 단추 아래에 펼친다(R115, R116).</summary>
+    private void OnCoverMenu(object sender, RoutedEventArgs e)
+    {
+        var button = (FrameworkElement)sender;
+        button.ContextMenu!.PlacementTarget = button;
+        button.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        button.ContextMenu.IsOpen = true;
+    }
+
     private void OnPlaceChanged(int row)
     {
         if (FindScroll(Shelves) is not { } scroll) return;

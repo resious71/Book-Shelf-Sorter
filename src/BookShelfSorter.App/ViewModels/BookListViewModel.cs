@@ -80,7 +80,7 @@ public sealed partial class BookListViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(JobViewModel.IsRunning)) _main.OnJobChanged(this);
         };
-        CoverImage.Turned += OnCoverTurned;
+        CoverImage.Changed += OnCoverTurned;
         SelectedFilter = Filters[0];
         Range = Ranges[0];
         BooksView = CollectionViewSource.GetDefaultView(Books);
@@ -1165,9 +1165,9 @@ public sealed partial class BookListViewModel : ObservableObject
 
     private bool CanTurnCover => Cover is not null;
 
-    private void OnCoverTurned(ScannedBook book)
+    private void OnCoverTurned(IReadOnlyList<ScannedBook> books)
     {
-        if (SelectedBook is { } row && CoverTurnStore.IsSame(row.Book, book)) LoadCover(isTurned: true);
+        if (SelectedBook is { } row && books.Any(x => CoverTurnStore.IsSame(row.Book, x))) LoadCover(isTurned: true);
     }
 
     private bool CanOpen => SelectedBook is not null;

@@ -337,6 +337,16 @@
                     <DockPanel DockPanel.Dock="Top">
                         <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}" Appearance="Transparent" Command="{Binding CloseDetailsCommand}" ToolTip="책 정보 닫기" AutomationProperties.Name="책 정보 닫기"
                                    Visibility="{Binding IsDetailsPinned, Converter={StaticResource VisibleIfFalse}}" />
+                        <!-- 시리즈를 골라 아래가 좁아져도 보이도록 맨 윗줄에 둔다 (R115, R116) -->
+                        <ui:Button DockPanel.Dock="Right" Content="표지" Icon="{ui:SymbolIcon Image24}" Padding="10,4" Margin="0,0,4,0" Click="OnCoverMenu" ToolTip="표지를 찾거나 PC의 그림으로 지정합니다." AutomationProperties.Name="책장 표지 메뉴">
+                            <ui:Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="온라인에서 표지 찾기…" Command="{Binding FindCoverCommand}" ToolTip="국립중앙도서관에서 찾습니다. 여러 권이나 시리즈를 고르면 표지가 없는 책만 찾습니다." />
+                                    <MenuItem Header="PC의 그림으로 지정…" Command="{Binding PickCoverCommand}" ToolTip="고른 책의 표지로 씁니다. 책 파일은 바뀌지 않습니다." />
+                                    <MenuItem Header="원래 표지로" Command="{Binding ResetCoverCommand}" ToolTip="지정한 표지를 지우고 책 안의 표지로 돌아갑니다." />
+                                </ContextMenu>
+                            </ui:Button.ContextMenu>
+                        </ui:Button>
                         <TextBlock Text="{Binding ChosenText}" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.AutomationId="ShelfChosen" />
                     </DockPanel>
                     <UniformGrid DockPanel.Dock="Bottom" Rows="1" Margin="0,10,-6,0">

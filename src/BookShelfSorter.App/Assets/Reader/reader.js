@@ -117,6 +117,7 @@ class View {
     if (!isFlow()) await this.measure();
     await Promise.race([doc.fonts.ready, sleep(800)]);
     listen(this);
+    pointAs(this);
     this.letters = new Letters(doc.body);
   }
   /** 쪽이 정해진 책의 크기를 알아낸다. */
@@ -154,15 +155,15 @@ class View {
     this.stamp = stamp;
     if (isFlow()) this.flow(size); else this.fix(size);
   }
-  flow({ w, h, margin }) {
+  flow({ w, h, margin, inner }) {
     const top = isScroll() ? 0 : 38, scale = prefs.fontSize / 100, theme = THEME[prefs.theme];
     Object.assign(this.wrap.style, { left: isScroll() ? 0 : margin + 'px', right: isScroll() ? 0 : margin + 'px', top: top + 'px', bottom: top + 'px' });
-    this.width = isScroll() ? w : w - margin * 2;
+    this.width = isScroll() ? w : w - margin - inner;
     this.height = h - top * 2;
     Object.assign(this.frame.style, { width: this.width + 'px', height: this.height + 'px', transform: '' });
     const gap = 40;
     let css = isScroll()
-      ? `html{overflow-y:auto!important;overflow-x:hidden!important;margin:0!important;padding:0!important}body{margin:0 auto!important;padding:28px ${margin}px 60px!important;max-width:${760 + margin * 2}px!important;width:auto!important;height:auto!important;box-sizing:border-box!important}`
+      ? `html{overflow-y:auto!important;overflow-x:hidden!important;margin:0!important;padding:0!important}body{margin:0 auto!important;padding:28px ${margin}px 60px!important;max-width:${SCROLL_WIDTH + margin * 2}px!important;width:auto!important;height:auto!important;box-sizing:border-box!important}`
       : `html{overflow:hidden!important;margin:0!important;padding:0!important;width:${this.width}px!important;height:${this.height}px!important;column-width:${this.width}px!important;column-gap:${gap}px!important;column-fill:auto!important}
          body{margin:0!important;padding:0!important;width:auto!important;max-width:none!important;height:auto!important;columns:auto!important;position:static!important;overflow:visible!important}`;
     const tall = (isScroll() ? this.height * .9 : this.height - 2) / scale;
@@ -283,6 +284,11 @@ function paintCss() {
 
 // ── 화면 배치 ──
 
+// 글을 놓는 쪽의 가장 큰 너비. 아주 넓은 화면에서 한 줄이 끝없이 길어지지 않게 한다.
+const TWO_WIDTH = 1150, ONE_WIDTH = 1100, SCROLL_WIDTH = 1000;
+/** 두 쪽 보기에서 가운데의 그늘과 글이 붙지 않게 안쪽에 더 두는 여백. */
+const INNER = 32;
+
 const isWide = () => port.clientWidth >= 1000 && port.clientWidth > port.clientHeight * 1.2;
 
 function columns() {
@@ -299,15 +305,18 @@ function sizeOf() {
   const n = columns(), pw = port.clientWidth, ph = port.clientHeight;
   if (isScroll()) return { n, w: pw, h: ph, margin: [24, 48, 110][prefs.margin] };
   if (!isFlow()) return { n, w: (pw - 24) / n, h: ph - 20 };
-  const w = Math.floor(Math.min((pw - 40) / n, n === 2 ? 780 : 860));
-  return { n, w, h: ph - 28, margin: Math.round(w * [.055, .09, .14][prefs.margin]) };
+  const w = Math.floor(Math.min((pw - 32) / n, n === 2 ? TWO_WIDTH : ONE_WIDTH));
+  // 넓어진 만큼 글이 넓어지도록 여백은 어느 너비부터 더 늘리지 않는다.
+  const margin = Math.round(Math.min(w, 780) * [.055, .09, .14][prefs.margin]);
+  return { n, w, h: ph - 28, margin, inner: n === 2 ? margin + INNER : margin };
 }
 
 /** 쪽을 왼쪽이나 오른쪽 자리에 놓는다. */
 function put(view, side, size) {
   const { n, w, h } = size, el = view.el;
-  el.className = `page ${n === 2 ? side : 'only'}`;
+  el.className = `page ${n === 2 ? side : 'only'}${isFlow() ? '' : ' fixed'}`;
   if (isFlow()) {
+    if (!isScroll()) Object.assign(view.wrap.style, { left: (el.classList.contains('right') ? size.inner : size.margin) + 'px', right: (el.classList.contains('left') ? size.inner : size.margin) + 'px' });
     stage.style.width = isScroll() ? '100%' : w * n + 'px';
     stage.style.height = h + 'px';
     stage.style.top = isScroll() ? 0 : '14px';
@@ -666,10 +675,12 @@ function onClick(view, e) {
     if (href) follow(view, href);
     return;
   }
-  if (!view.win.getSelection().isCollapsed) return;
+  if (!view.win.getSelection().isCollapsed || performance.now() - usedAt < 300) return;
   const mark = markAt(view, e.clientX, e.clientY);
   if (mark) {
+    if (tool === 'Eraser') return post({ type: 'unmark', id: mark.id });
     openBar(view, view.letters.range(mark.s, mark.e), mark);
+    if (tool === 'Memo') openNote();
     return;
   }
   if (isScroll()) return;
@@ -710,6 +721,19 @@ port.addEventListener('click', e => {
 // ── 고른 글: 형광펜, 메모, 복사 ──
 
 let chosen = null, noticeTimer = 0;
+/** 켜 둔 읽기 도구(R118): None, Pen, Memo, Eraser. */
+let tool = 'None', penColor = 'yellow', usedAt = -1000;
+
+/** 마우스 모양으로 켜 둔 도구를 알린다. */
+function pointAs(view) {
+  const draw = (body, x, y) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" stroke="#333" stroke-width="1.5" stroke-linejoin="round">${body}</svg>`)}") ${x} ${y}, text`;
+  const shape = {
+    Pen: () => draw(`<path fill="#fff" d="M9 16 20 5l4 4-11 11z"/><path fill="${COLORS[penColor]}" d="M9 16l4 4-3 3-6 1 2-5z"/>`, 4, 24),
+    Memo: () => draw('<path fill="#fff3b0" d="M4 4h18v13l-5 5H4z"/><path fill="none" d="M8 9h10M8 13h8"/>', 4, 4),
+    Eraser: () => draw('<path fill="#ffb8d1" d="M4 18 15 7l7 7-9 9H9z"/><path fill="none" d="M9 13l7 7"/>', 7, 21),
+  }[tool];
+  if (view.doc?.documentElement) view.doc.documentElement.style.cursor = shape ? shape() : '';
+}
 
 function markAt(view, x, y) {
   if (!view.letters?.length) return null;
@@ -730,7 +754,19 @@ function onSelect(view) {
   const text = view.letters.text(s, e);
   s += text.length - text.trimStart().length;
   e -= text.length - text.trimEnd().length;
-  if (e > s) openBar(view, view.letters.range(s, e), null, s, e);
+  if (e <= s) return;
+  if (tool === 'None') return openBar(view, view.letters.range(s, e), null, s, e);
+  usedAt = performance.now();
+  const inside = marks.filter(m => m.kind === 'Highlight' && m.c === view.c && m.s < e && m.e > s);
+  if (tool === 'Eraser') {
+    selection.removeAllRanges();
+    inside.forEach(m => post({ type: 'unmark', id: m.id }));
+    return;
+  }
+  // 이미 칠한 곳을 똑같이 다시 고르면 겹쳐 칠하지 않고 그 표시를 바꾼다.
+  const same = inside.find(m => m.s === s && m.e === e) ?? null;
+  openBar(view, view.letters.range(s, e), same, s, e);
+  if (tool === 'Memo') openNote(); else saveMark(penColor, same?.memo ?? '');
 }
 
 function openBar(view, range, mark, s = mark.s, e = mark.e) {
@@ -782,7 +818,7 @@ function openNote() {
   area.focus();
 }
 $('note-cancel').onclick = hideBar;
-$('note-save').onclick = () => saveMark(chosen.mark?.color ?? 'yellow', note.querySelector('textarea').value.trim());
+$('note-save').onclick = () => saveMark(chosen.mark?.color ?? penColor, note.querySelector('textarea').value.trim());
 note.addEventListener('keydown', e => {
   if (e.key === 'Escape') hideBar();
   else if (e.key === 'Enter' && e.ctrlKey) $('note-save').click();
@@ -954,6 +990,7 @@ const commands = {
     backs = [];
     place = { c: 0, p: 0 };
     zoom = 1;
+    tool = 'None';
     book = hit = said = chosen = null;
     $('notice').hidden = true;
   },
@@ -980,6 +1017,13 @@ const commands = {
   zoom(x) {
     zoom = x.value;
     refresh();
+  },
+  /** 읽기 도구를 바꾼다. */
+  tool(x) {
+    [tool, penColor] = [x.name, x.color];
+    hideBar();
+    for (const view of views) if (view.c >= 0) pointAs(view);
+    if (tool !== 'None' && shown.length && !shown.some(y => y?.letters?.length)) commands.notice({ text: '이 쪽에는 고를 수 있는 글이 없어 형광펜과 메모를 쓸 수 없습니다.' });
   },
   marks(x) {
     marks = x.items;

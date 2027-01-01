@@ -122,11 +122,16 @@ public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : Observ
         _load = null;
     }
 
-    /// <summary>돌린 표지로 바꾼다. 보이지 않는 책은 다음에 보일 때 읽는다.</summary>
+    /// <summary>돌리거나 지정한 표지로 바꾼다. 보이지 않는 책은 다음에 보일 때 읽는다.</summary>
     public async Task RefreshAsync()
     {
         if (!IsVisible) Forget();
-        else if (await ReadAsync(CoverWidth, CancellationToken.None) is { } image) Cover = image;
+        else
+        {
+            await Loading.WaitAsync();
+            try { Cover = await ReadAsync(CoverWidth, CancellationToken.None); }
+            finally { Loading.Release(); }
+        }
     }
 
     public void Forget()
@@ -150,6 +155,7 @@ public sealed partial class ShelfCell(IReadOnlyList<ShelfBook> volumes) : Observ
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
+        CoverFile = null;
         return null;
     }
 

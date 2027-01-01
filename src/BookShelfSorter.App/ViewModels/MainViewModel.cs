@@ -41,7 +41,7 @@ public sealed partial class MainViewModel : ObservableObject
         Ai = new AiAccess(store.DataDirectory, Online.Keys);
         Planner = new MovePlanner(Comparer);
         Settings = store.Load();
-        CoverImage.UseTurns(new CoverTurnStore(store.DataDirectory));
+        CoverImage.UseStores(new CoverTurnStore(store.DataDirectory), new CoverPickStore(store.DataDirectory));
         Work = new BookListViewModel(this, "책 분류", isSimulation: false);
         Simulation = new BookListViewModel(this, "분류 시뮬레이션", isSimulation: true);
         Execution = new ExecutionViewModel(this, store.DataDirectory);
@@ -73,6 +73,10 @@ public sealed partial class MainViewModel : ObservableObject
     public Func<SeriesRequest, bool> AskSeries { get; set; } = _ => false;
     /// <summary>고른 책을 넣을 시리즈를 묻는다(R93).</summary>
     public Func<AddToSeriesRequest, bool> AskAddToSeries { get; set; } = _ => false;
+    /// <summary>온라인에서 찾은 표지를 보여주고 고르게 한다(R116).</summary>
+    public Func<CoverSearchViewModel, bool> AskCovers { get; set; } = _ => false;
+    /// <summary>PC의 그림 파일을 고르게 한다(R115). 취소하면 null.</summary>
+    public Func<string?> AskPicture { get; set; } = () => null;
     public ContentComparer Comparer { get; } = new();
     public MovePlanner Planner { get; }
     public SimulationStore Simulations { get; }

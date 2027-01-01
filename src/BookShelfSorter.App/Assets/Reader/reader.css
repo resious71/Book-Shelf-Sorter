@@ -6,7 +6,9 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--desk); color: var(--ink); font: 13px "Malgun Gothic", sans-serif; user-select: none; }
 #port { position: absolute; inset: 0; overflow: auto; outline: none; }
 #stage { position: relative; margin: 0 auto; perspective: 2600px; }
-.page { position: absolute; transform-style: preserve-3d; visibility: hidden; z-index: 0; }
+.page { --fold: 40px; position: absolute; transform-style: preserve-3d; visibility: hidden; z-index: 0; }
+/* 그림이 가운데까지 차 있는 PDF와 만화는 그늘이 내용을 덜 가리게 좁힌다. */
+.page.fixed { --fold: 14px; }
 .page.on { visibility: visible; z-index: 1; }
 .page.moving { visibility: visible; z-index: 3; will-change: transform; }
 .front, .back { position: absolute; backface-visibility: hidden; background: var(--paper); box-shadow: 0 2px 14px rgba(var(--shade), .22); overflow: hidden; }
@@ -20,8 +22,8 @@ iframe { border: 0; display: block; transform-origin: 0 0; background: transpare
 .ribbon { position: absolute; top: 0; right: 26px; width: 15px; height: 30px; background: #d9534f; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); }
 /* 책 가운데의 골과, 넘어가는 종이의 그늘 */
 .gutter { position: absolute; inset: 0; pointer-events: none; }
-.page.left .gutter { background: linear-gradient(to left, rgba(var(--shade), .16), transparent 7%); }
-.page.right .gutter { background: linear-gradient(to right, rgba(var(--shade), .16), transparent 7%); }
+.page.left .gutter { background: linear-gradient(to left, rgba(var(--shade), .16), transparent var(--fold)); }
+.page.right .gutter { background: linear-gradient(to right, rgba(var(--shade), .16), transparent var(--fold)); }
 .shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: rgb(var(--shade)); }
 #bar { position: absolute; z-index: 20; display: flex; gap: 6px; align-items: center; padding: 7px 9px; border-radius: 9px; background: var(--pop); border: 1px solid var(--line); box-shadow: 0 4px 18px #0004; }
 button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }

@@ -70,6 +70,10 @@ public sealed record OnlineBook
     public string? SeriesNumber { get; init; }
     /// <summary>출처로 보여줄 상품 페이지.</summary>
     public string? Link { get; init; }
+    public string? Publisher { get; init; }
+    public string? Year { get; init; }
+    /// <summary>표지 그림의 주소. 저장할 수 있는 국립중앙도서관의 것만 읽는다(R116).</summary>
+    public string? Cover { get; init; }
 }
 
 public enum ProviderFailure

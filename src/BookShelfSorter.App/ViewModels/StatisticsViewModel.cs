@@ -36,9 +36,9 @@ public sealed partial class StatisticsViewModel : ObservableObject
     {
         _main = main;
         _library = new LibraryStore(dataDirectory);
-        CoverImage.Turned += x =>
+        CoverImage.Changed += x =>
         {
-            if (SelectedBook is { } book && CoverTurnStore.IsSame(book.File, x)) _ = LoadCoverAsync(book, isTurned: true);
+            if (SelectedBook is { } book && x.Any(y => CoverTurnStore.IsSame(book.File, y))) _ = LoadCoverAsync(book, isTurned: true);
         };
         SelectedScreen = Screens[0];
         // 시뮬레이션에서 장르를 고치면 통계도 바로 바뀐다(R47).

@@ -34,4 +34,6 @@ public sealed record ReaderSettings
     /// <summary>소리 내어 읽는 음성의 이름. 비어 있으면 한국어 음성을 고른다.</summary>
     public string Voice { get; init; } = "";
     public double VoiceRate { get; init; } = 1;
+    /// <summary>형광펜 도구의 색(R118).</summary>
+    public string PenColor { get; init; } = "yellow";
 }

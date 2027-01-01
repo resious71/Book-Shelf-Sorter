@@ -99,9 +99,11 @@ public static partial class OnlineMatcher
         return authors;
     }
 
+    internal static decimal? VolumeOf(OnlineBook book) => ReadNumber(book.Volume) ?? FileNameParser.Parse(MainTitle(book.Title), []).Volume?.Start;
+
     public static SeriesHint? ReadSeries(OnlineTarget target, IReadOnlyList<OnlineBook> books)
     {
-        var volumes = books.Select(x => ReadNumber(x.Volume) ?? FileNameParser.Parse(MainTitle(x.Title), []).Volume?.Start).OfType<decimal>().Distinct().Order().ToList();
+        var volumes = books.Select(VolumeOf).OfType<decimal>().Distinct().Order().ToList();
         var isTitle = books.Any(x => x.Volume is not { Length: > 0 } && TextKey.ForTitle(MainTitle(x.Title)) == TextKey.ForTitle(target.Title));
         var series = books.FirstOrDefault(x => IsAuthorSeries(x.Series) && ReadNumber(x.SeriesNumber) is > 0 and <= 60);
         return volumes.Count == 0 && !isTitle && series is null ? null

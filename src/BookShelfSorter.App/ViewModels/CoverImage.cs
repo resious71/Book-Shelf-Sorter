@@ -13,12 +13,77 @@ namespace BookShelfSorter.App.ViewModels;
 internal static class CoverImage
 {
     public const int Large = 300, Small = 200;
+    /// <summary>지정한 표지를 저장하는 가장 큰 크기. 더 큰 그림은 줄인다.</summary>
+    private const int MaxWidth = 900, MaxHeight = 1300, MaxKept = 2 * 1024 * 1024;
+    public const int MaxFile = 30 * 1024 * 1024;
     private static CoverTurnStore? _turns;
+    private static CoverPickStore? _picks;
 
-    /// <summary>표지를 돌린 책. 같은 표지를 보여주던 화면은 다시 읽는다(R109).</summary>
-    public static event Action<ScannedBook>? Turned;
+    /// <summary>표지를 돌리거나(R109) 지정한(R115) 책. 같은 표지를 보여주던 화면은 다시 읽는다.</summary>
+    public static event Action<IReadOnlyList<ScannedBook>>? Changed;
 
-    public static void UseTurns(CoverTurnStore turns) => _turns = turns;
+    public static void UseStores(CoverTurnStore turns, CoverPickStore picks) => (_turns, _picks) = (turns, picks);
+
+    private static bool IsStorageError(Exception e) => e is DbException or IOException or UnauthorizedAccessException;
+
+    public static bool IsPicked(ScannedBook book)
+    {
+        try { return _picks?.Has(book) == true; }
+        catch (Exception e) when (IsStorageError(e)) { return false; }
+    }
+
+    /// <summary>고른 그림을 표지로 기억한다(R115, R116).</summary>
+    /// <returns>저장하지 못했으면 그 까닭, 저장했으면 빈 글.</returns>
+    public static Task<string> PickAsync(IReadOnlyList<(IReadOnlyList<ScannedBook> Books, byte[] Image)> covers) =>
+        ChangeAsync([.. covers.SelectMany(x => x.Books)], () => _picks?.Set([.. covers.Select(x => (x.Books, Shrink(x.Image)))]), "표지를 저장하지 못했습니다.");
+
+    /// <summary>책 안의 표지로 돌아간다.</summary>
+    public static Task<string> ResetAsync(IReadOnlyList<ScannedBook> books) => ChangeAsync(books, () => _picks?.Remove(books), "원래 표지로 돌리지 못했습니다.");
+
+    private static async Task<string> ChangeAsync(IReadOnlyList<ScannedBook> books, Action change, string failure)
+    {
+        try
+        {
+            await Task.Run(() =>
+            {
+                change();
+                _turns?.Clear(books);
+            });
+        }
+        catch (Exception e) when (IsStorageError(e)) { return $"{failure} {e.Message}"; }
+        Changed?.Invoke(books);
+        return "";
+    }
+
+    /// <summary>큰 사진은 책장에 쓸 만큼만 줄여 저장한다. 작은 그림은 받은 그대로 둔다.</summary>
+    private static byte[] Shrink(byte[] data)
+    {
+        using var full = SKBitmap.Decode(data);
+        if (full is null) return data;
+        var scale = Math.Min(1, Math.Min((double)MaxWidth / full.Width, (double)MaxHeight / full.Height));
+        if (scale == 1 && data.Length <= MaxKept) return data;
+        using var small = full.Resize(new SKImageInfo(Math.Max(1, (int)(full.Width * scale)), Math.Max(1, (int)(full.Height * scale))), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        using var output = small?.Encode(SKEncodedImageFormat.Jpeg, 88);
+        return output?.ToArray() ?? data;
+    }
+
+    /// <summary>표지로 쓸 수 있는 그림인지 확인한다. 너무 작거나 지나치게 큰 그림, 그림이 아닌 파일은 거른다.</summary>
+    public static bool CanDraw(byte[] data)
+    {
+        const long maxPixels = 120_000_000;
+        using var stream = new MemoryStream(data);
+        using var codec = SKCodec.Create(stream);
+        return codec is not null && codec.Info is { Width: >= 32, Height: >= 32 } info && (long)info.Width * info.Height <= maxPixels && Draw(data) is not null;
+    }
+
+    public static ImageSource? Draw(byte[] data) => Draw(new CoverCandidate(data), Small, false);
+    private static BitmapSource? Draw(CoverCandidate cover, int width, bool isSideways) => DrawWithWindows(cover, width, isSideways) ?? DrawWithSkia(cover, width, isSideways);
+
+    private static byte[]? PickOf(ScannedBook book)
+    {
+        try { return _picks?.Read(book); }
+        catch (Exception e) when (IsStorageError(e)) { return null; }
+    }
 
     /// <summary>표지를 시계 방향으로 90도 돌려 기억한다.</summary>
     /// <returns>저장하지 못했으면 그 까닭, 저장했으면 빈 글.</returns>
@@ -26,7 +91,7 @@ internal static class CoverImage
     {
         try { await Task.Run(() => _turns?.Turn(book)); }
         catch (Exception e) when (e is DbException or IOException or UnauthorizedAccessException) { return $"표지를 돌린 것을 저장하지 못했습니다. {e.Message}"; }
-        Turned?.Invoke(book);
+        Changed?.Invoke([book]);
         return "";
     }
 
@@ -42,8 +107,9 @@ internal static class CoverImage
         BitmapSource? image = null;
         var turns = await Task.Run(() => TurnsOf(book), ct);
         var isSideways = turns % 2 == 1;
+        image = await Task.Run(() => PickOf(book) is { } pick ? Draw(new CoverCandidate(pick), width, isSideways) : null, ct);
         // 그려지지 않는 그림이면 책 안의 다음 그림을 찾는다.
-        await CoverReader.ReadAsync(book, ct, x => (image = DrawWithWindows(x, width, isSideways) ?? DrawWithSkia(x, width, isSideways)) is not null);
+        if (image is null) await CoverReader.ReadAsync(book, ct, x => (image = Draw(x, width, isSideways)) is not null);
         if (image is null || turns == 0) return image;
         var turned = new TransformedBitmap(image, new RotateTransform(turns * 90));
         turned.Freeze();

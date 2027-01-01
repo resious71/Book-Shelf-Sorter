@@ -13,6 +13,12 @@ namespace BookShelfSorter.App.ViewModels;
 
 public enum DeskPanel { None, Headings, Marks, Search, View }
 
+/// <summary>독서대의 읽기 도구(R118). 켜 둔 동안 글을 끌면 바로 적용한다.</summary>
+public enum DeskTool { None, Pen, Memo, Eraser }
+
+/// <summary>형광펜의 색 하나.</summary>
+public sealed record PenColor(string Key, string Name, string Tone);
+
 /// <summary>독서대 탭(R98~R103). 책 파일은 읽기만 하고, 읽던 곳과 표시는 앱의 데이터 폴더에 저장한다.</summary>
 public sealed partial class ReadingDeskViewModel : ObservableObject
 {
@@ -188,6 +194,7 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
             PlaceText = "";
             Percent = _progress * 100;
             Panel = DeskPanel.None;
+            Tool = DeskTool.None;
             Headings = [];
             (Hits, SearchText, SearchState) = ([], "", "");
             (BackCount, IsSpeaking, IsBookmarked) = (0, false, false);
@@ -421,6 +428,7 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
             case "f11": IsFullScreen = !IsFullScreen; break;
             case "escape":
                 if (IsSpeaking) SpeakCommand.Execute(null);
+                else if (Tool != DeskTool.None) Tool = DeskTool.None;
                 else if (IsFullScreen) IsFullScreen = false;
                 else if (Panel != DeskPanel.None) Panel = DeskPanel.None;
                 else return false;
@@ -428,6 +436,9 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
             case "ctrl+f": Panel = DeskPanel.Search; break;
             case "ctrl+t": ShowPanelCommand.Execute(DeskPanel.Headings); break;
             case "ctrl+b" or "ctrl+d": ToggleBookmarkCommand.Execute(null); break;
+            case "ctrl+h": UseToolCommand.Execute(DeskTool.Pen); break;
+            case "ctrl+m": UseToolCommand.Execute(DeskTool.Memo); break;
+            case "ctrl+e": UseToolCommand.Execute(DeskTool.Eraser); break;
             case "+" or "=" or "ctrl++" or "ctrl+=": EnlargeCommand.Execute(null); break;
             case "-" or "ctrl+-": ShrinkCommand.Execute(null); break;
             case "ctrl+0": ResetSizeCommand.Execute(null); break;
@@ -518,6 +529,30 @@ public sealed partial class ReadingDeskViewModel : ObservableObject
             ReloadMarks();
         }
     }
+
+    // ── 읽기 도구 (R118) ──
+
+    [ObservableProperty] public partial DeskTool Tool { get; set; }
+    partial void OnToolChanged(DeskTool value) => SendTool();
+
+    /// <summary>같은 도구를 다시 누르면 끈다.</summary>
+    [RelayCommand] private void UseTool(DeskTool tool) => Tool = Tool == tool ? DeskTool.None : tool;
+
+    public IReadOnlyList<PenColor> PenColors { get; } = [new("yellow", "노랑", "#FFE066"), new("green", "초록", "#A5E3A0"), new("blue", "파랑", "#A3D2FF"), new("pink", "분홍", "#FFB8D1")];
+    public PenColor PenColor
+    {
+        get => PenColors.FirstOrDefault(x => x.Key == Prefs.PenColor) ?? PenColors[0];
+        set
+        {
+            if (value is null || value.Key == Prefs.PenColor) return;
+            Prefs = Prefs with { PenColor = value.Key };
+            main.SaveSettings(main.Settings with { Reader = Prefs });
+            OnPropertyChanged();
+            SendTool();
+        }
+    }
+
+    private void SendTool() => Send(new { type = "tool", name = Tool.ToString(), color = PenColor.Key });
 
     [RelayCommand]
     private void GoToMark(MarkRow? row)

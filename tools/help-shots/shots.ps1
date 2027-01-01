@@ -117,7 +117,9 @@ function Do-Desk{
  Press $root '보기 설정';Combo $root '쪽 보기' '한 쪽';Start-Sleep 1
  Snap 'desk-view' $root @((In $root ComboBox '배경'),(In $root ComboBox '쪽 보기'),(In $root Button '책장 넘김 효과'),@((B '글자 작게'),(B '글자 크게')))
  Press $root '책갈피와 형광펜';Pick ((In $root List '책갈피와 형광펜 목록').FindAll('Descendants',(Cond ControlType $CT::ListItem))[0]);Start-Sleep 1
- Snap 'desk-marks' $root @((In $root List '책갈피와 형광펜 목록'),(B '표시 지우기'))
+ Press $root '형광펜 도구';Start-Sleep -Milliseconds 500
+ Snap 'desk-marks' $root @((In $root List '책갈피와 형광펜 목록'),(B '표시 지우기'),@((B '형광펜 도구'),(B '지우개 도구')))
+ Press $root '형광펜 도구'
  Press $root '책에서 찾기';Type-In $root '찾을 글' '작은 불빛';Press $root '찾기 시작';Start-Sleep 2;Pick ((In $root List '찾은 곳').FindAll('Descendants',(Cond ControlType $CT::ListItem))[1]);Start-Sleep 1
  Snap 'desk-search' $root @((In $root Edit '찾을 글'),(In $root List '찾은 곳'),(B '읽던 곳으로 돌아가기'))
  Press $root '책 덮기';Start-Sleep 1

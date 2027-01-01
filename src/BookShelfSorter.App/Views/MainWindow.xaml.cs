@@ -29,6 +29,12 @@ public partial class MainWindow : FluentWindow
             };
             Model.AskSeries = x => new SeriesWindow(x) { Owner = this }.ShowDialog() == true;
             Model.AskAddToSeries = x => new AddToSeriesWindow(x) { Owner = this }.ShowDialog() == true;
+            Model.AskCovers = x => new CoverSearchWindow(x) { Owner = this }.ShowDialog() == true;
+            Model.AskPicture = () =>
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog { Title = "표지로 쓸 그림 고르기", Filter = "그림 파일|*.jpg;*.jpeg;*.jfif;*.png;*.webp;*.bmp;*.gif" };
+                return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+            };
             Model.IsInFront = () => IsVisible && Application.Current.Windows.OfType<Window>().Any(x => x.IsActive);
             Model.Notified += x => Tray().Show(x);
             Model.PropertyChanged += (_, e) =>

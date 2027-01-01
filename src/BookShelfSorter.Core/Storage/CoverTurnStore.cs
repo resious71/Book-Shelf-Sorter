@@ -29,9 +29,26 @@ public sealed class CoverTurnStore(string dataDirectory)
         }
     }
 
+    /// <summary>다른 그림을 표지로 지정하면 앞의 그림을 돌린 것은 잊는다.</summary>
+    public void Clear(IReadOnlyList<ScannedBook> books)
+    {
+        lock (_lock)
+        {
+            var turns = _turns ??= Load();
+            var keys = books.Select(KeyOf).Where(turns.ContainsKey).ToList();
+            if (keys.Count == 0) return;
+            using var db = _data.Open();
+            foreach (var key in keys)
+            {
+                DataFile.Run(db, null, "DELETE FROM cover_turns WHERE name=$a AND size=$b AND modified=$c", key.Name, key.Size, key.Modified);
+                turns.Remove(key);
+            }
+        }
+    }
+
     public static bool IsSame(ScannedBook a, ScannedBook b) => KeyOf(a) == KeyOf(b);
 
-    private static (string Name, long Size, long Modified) KeyOf(ScannedBook book) => (Path.GetFileName(book.FullPath).ToLowerInvariant(), book.Size, book.LastWriteTimeUtc.Ticks);
+    public static (string Name, long Size, long Modified) KeyOf(ScannedBook book) => (Path.GetFileName(book.FullPath).ToLowerInvariant(), book.Size, book.LastWriteTimeUtc.Ticks);
 
     private Dictionary<(string, long, long), int> Load()
     {

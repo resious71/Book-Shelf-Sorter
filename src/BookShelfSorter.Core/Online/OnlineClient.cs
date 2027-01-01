@@ -29,9 +29,9 @@ public sealed class OnlineClient : IDisposable
     public Task CheckKeyAsync(OnlineProvider provider, string key, CancellationToken ct) => SearchAsync(provider, key, OnlineQuery.ByIsbn(SampleIsbn), ct);
 
     /// <summary>찾은 책이 없으면 빈 목록, 조회하지 못했으면 <see cref="ProviderException"/>.</summary>
-    public async Task<IReadOnlyList<OnlineBook>> SearchAsync(OnlineProvider provider, string key, OnlineQuery query, CancellationToken ct)
+    public async Task<IReadOnlyList<OnlineBook>> SearchAsync(OnlineProvider provider, string key, OnlineQuery query, CancellationToken ct, int size = MaxResults, int page = 1)
     {
-        using var request = CreateRequest(provider, key, query);
+        using var request = CreateRequest(provider, key, query, size, page);
         HttpStatusCode status;
         string body;
         try
@@ -66,14 +66,39 @@ public sealed class OnlineClient : IDisposable
         }
     }
 
-    private static HttpRequestMessage CreateRequest(OnlineProvider provider, string key, OnlineQuery query)
+    /// <summary>국립중앙도서관이 준 표지를 받는다(R116). 인증키는 보내지 않고, 도서관 밖의 주소로 넘기면 따라가지 않는다.</summary>
+    /// <returns>받지 못했으면 null.</returns>
+    public async Task<byte[]?> LoadCoverAsync(string address, CancellationToken ct)
+    {
+        try
+        {
+            for (var hop = 0; hop < 4 && ReadCoverAddress(address) is { } safe; hop++)
+            {
+                using var response = await _http.GetAsync(safe, ct).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode) return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+                if ((int)response.StatusCode is < 300 or >= 400 || response.Headers.Location is not { } next) return null;
+                address = new Uri(new Uri(safe), next).AbsoluteUri;
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or UriFormatException || e is OperationCanceledException && !ct.IsCancellationRequested) { } // 표지 하나를 못 받아도 나머지는 계속 찾는다.
+        return null;
+    }
+
+    /// <returns>국립중앙도서관의 https 주소. 다른 곳의 주소이면 null.</returns>
+    internal static string? ReadCoverAddress(string? address)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp || !uri.IsDefaultPort || uri.UserInfo.Length > 0) return null;
+        return uri.Host == "nl.go.kr" || uri.Host.EndsWith(".nl.go.kr", StringComparison.Ordinal) ? $"https://{uri.Host}{uri.PathAndQuery}" : null;
+    }
+
+    private static HttpRequestMessage CreateRequest(OnlineProvider provider, string key, OnlineQuery query, int size, int page)
     {
         var isbn = query.Isbn;
         switch (provider)
         {
             case OnlineProvider.NationalLibrary:
                 return Get("https://www.nl.go.kr/seoji/SearchApi.do",
-                    ("cert_key", key), ("result_style", "json"), ("page_no", "1"), ("page_size", $"{MaxResults}"), ("isbn", isbn), ("title", query.Title), ("author", query.Author));
+                    ("cert_key", key), ("result_style", "json"), ("page_no", $"{page}"), ("page_size", $"{size}"), ("isbn", isbn), ("title", query.Title), ("author", query.Author));
             case OnlineProvider.Data4Library when isbn is not null:
                 return Get("https://data4library.kr/api/srchDtlList", ("authKey", key), ("isbn13", isbn), ("format", "json"));
             case OnlineProvider.Data4Library:
@@ -115,6 +140,7 @@ public sealed class OnlineClient : IDisposable
         {
             Title = Text(x, "TITLE") ?? "", Volume = Text(x, "VOL"), Authors = OnlineMatcher.SplitAuthors(Text(x, "AUTHOR")), Isbns = Values(Text(x, "EA_ISBN")),
             Kdc = Text(x, "KDC"), AddCode = Text(x, "EA_ADD_CODE"), Series = Text(x, "SERIES_TITLE"), SeriesNumber = Text(x, "SERIES_NO"),
+            Publisher = Text(x, "PUBLISHER"), Year = Text(x, "PUBLISH_PREDATE") is { Length: >= 4 } date ? date[..4] : null, Cover = ReadCoverAddress(Text(x, "TITLE_URL")),
         })];
     }
 

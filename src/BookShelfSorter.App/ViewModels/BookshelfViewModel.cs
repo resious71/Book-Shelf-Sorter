@@ -48,7 +48,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         this.main = main;
         _library = new LibraryStore(dataDirectory);
         _reading = new ReadingStore(dataDirectory);
-        CoverImage.Turned += OnCoverTurned;
+        CoverImage.Changed += OnCoverTurned;
         ResizeCovers();
         Picker.PropertyChanged += (_, e) =>
         {
@@ -271,7 +271,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         }
     }
 
-    private static bool IsStorageError(Exception e) => e is DbException or IOException or UnauthorizedAccessException;
+    internal static bool IsStorageError(Exception e) => e is DbException or IOException or UnauthorizedAccessException;
 
     private bool CanRefresh => !main.IsBusy && Folder.Length > 0;
 
@@ -527,6 +527,10 @@ public sealed partial class BookshelfViewModel : ObservableObject
         AddToSeriesCommand.NotifyCanExecuteChanged();
         UnbindSeriesCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HasSeriesChosen));
+        OnPropertyChanged(nameof(HasPicked));
+        PickCoverCommand.NotifyCanExecuteChanged();
+        FindCoverCommand.NotifyCanExecuteChanged();
+        ResetCoverCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanShowUnbindAll));
         LoadPicker();
     }
@@ -563,11 +567,101 @@ public sealed partial class BookshelfViewModel : ObservableObject
 
     private bool CanTurnCover => Cover is not null;
 
-    private void OnCoverTurned(ScannedBook book)
+    private void OnCoverTurned(IReadOnlyList<ScannedBook> books)
     {
-        bool IsTurned(ShelfCell x) => x.CoverFile is { } file && CoverTurnStore.IsSame(file, book);
-        foreach (var cell in _covers.Where(IsTurned).ToList()) _ = cell.RefreshAsync();
-        if (Selected is { } selected && IsTurned(selected)) _ = LoadCoverAsync(selected);
+        var keys = books.Select(CoverTurnStore.KeyOf).ToHashSet();
+        bool IsChanged(ShelfCell x) => x.Volumes.SelectMany(y => y.Files).Any(y => keys.Contains(CoverTurnStore.KeyOf(y.File)));
+        foreach (var cell in _covers.Where(IsChanged).ToList()) _ = cell.RefreshAsync();
+        if (Selected is { } selected && IsChanged(selected)) _ = LoadCoverAsync(selected);
+        OnPropertyChanged(nameof(HasPicked));
+        ResetCoverCommand.NotifyCanExecuteChanged();
+    }
+
+    // ── 표지 지정과 찾기 (R115, R116) ──
+
+    private bool CanPickCover => _chosen.Count > 0;
+    private List<ScannedBook> ChosenFiles => [.. ChosenBooks.SelectMany(x => x.Files).Select(x => x.File)];
+    /// <summary>표지를 따로 지정한 책을 골랐는지 여부.</summary>
+    public bool HasPicked => _chosen.Count > 0 && ChosenFiles.Any(CoverImage.IsPicked);
+
+    private void Tell(string text) => (CanUndoMove, Notice) = (false, text);
+
+    /// <summary>PC의 그림을 고른 책의 표지로 지정한다. 책 파일은 고치지 않는다.</summary>
+    [RelayCommand(CanExecute = nameof(CanPickCover))]
+    private async Task PickCoverAsync()
+    {
+        Notice = "";
+        var (files, count) = (ChosenFiles, ChosenBooks.Count);
+        if (files.Count == 0 || main.AskPicture() is not { } path) return;
+        byte[] image;
+        try
+        {
+            if (new FileInfo(path).Length > CoverImage.MaxFile)
+            {
+                Tell("그림 파일이 너무 큽니다. 30MB보다 작은 그림을 골라 주세요.");
+                return;
+            }
+            image = await File.ReadAllBytesAsync(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Tell($"그림을 읽지 못했습니다. {e.Message}");
+            return;
+        }
+        if (!await Task.Run(() => CoverImage.CanDraw(image)))
+        {
+            Tell("표지로 쓸 수 없는 그림입니다. JPG, PNG, WebP 그림을 골라 주세요.");
+            return;
+        }
+        if (count > 1 && !await main.Confirm("같은 표지를 지정할까요?", $"고른 책 {count:N0}권에 모두 이 그림을 표지로 지정합니다. 책 파일은 바뀌지 않으며, [표지]의 [원래 표지로]로 되돌릴 수 있습니다.", "지정", "취소")) return;
+        Tell(await CoverImage.PickAsync([(files, image)]) is { Length: > 0 } problem ? problem : $"{count:N0}권의 표지를 지정했습니다.");
+    }
+
+    /// <summary>지정한 표지를 풀고 책 안의 표지로 돌아간다.</summary>
+    [RelayCommand(CanExecute = nameof(HasPicked))]
+    private async Task ResetCoverAsync()
+    {
+        Notice = "";
+        var files = ChosenFiles.Where(CoverImage.IsPicked).ToList();
+        if (files.Count == 0) return;
+        if (files.Count > 1 && !await main.Confirm("원래 표지로 되돌릴까요?", $"고른 책에서 지정한 표지 {files.Count:N0}개를 지웁니다. 책 파일은 바뀌지 않습니다.", "되돌리기", "취소")) return;
+        Tell(await CoverImage.ResetAsync(files) is { Length: > 0 } problem ? problem : "원래 표지로 되돌렸습니다.");
+    }
+
+    private bool CanFindCover => _chosen.Count > 0 && !main.IsBusy;
+
+    /// <summary>국립중앙도서관에서 표지를 찾아 사용자가 고른 것만 저장한다.</summary>
+    [RelayCommand(CanExecute = nameof(CanFindCover))]
+    private async Task FindCoverAsync()
+    {
+        Notice = "";
+        var books = ChosenBooks;
+        if (main.Online.CreateCoverFinder(main.Settings) is not { } finder)
+        {
+            Tell("표지를 찾으려면 설정의 [온라인 조회]에서 국립중앙도서관을 켜고 인증키를 입력해 주세요. PC의 그림은 [표지]의 [PC의 그림으로 지정]으로 넣을 수 있습니다.");
+            return;
+        }
+        if (!main.Settings.UseOnline)
+        {
+            if (!await main.Confirm(OnlineAccess.ConsentTitle, OnlineAccess.ConsentText, "동의하고 사용", "취소")) return;
+            main.SaveSettings(main.Settings with { UseOnline = true });
+        }
+        if (books.Count > 1)
+        {
+            Tell("표지가 없는 책을 고르는 중입니다.");
+            var has = new ConcurrentDictionary<ShelfBook, bool>(ReferenceEqualityComparer.Instance as IEqualityComparer<ShelfBook>);
+            await Parallel.ForEachAsync(books, new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (x, ct) => has[x] = await new ShelfCell([x]).ReadAsync(CoverImage.Small, ct) is not null);
+            books = [.. books.Where(x => !has[x])];
+            Notice = "";
+            if (books.Count == 0)
+            {
+                Tell("고른 책에는 모두 표지가 있습니다. 다른 표지로 바꾸려면 한 권만 골라 찾아 주세요.");
+                return;
+            }
+        }
+        var search = new CoverSearchViewModel(finder, books);
+        if (!main.AskCovers(search) || search.Chosen is not { Count: > 0 } chosen) return;
+        Tell(await CoverImage.PickAsync([.. chosen.Select(x => ((IReadOnlyList<ScannedBook>)[.. x.Book.Files.Select(y => y.File)], x.Selected!.Cover.Image))]) is { Length: > 0 } problem ? problem : $"{chosen.Count:N0}권의 표지를 넣었습니다.");
     }
 
     // ── 다른 분류로 이동 (R83) ──
@@ -598,6 +692,7 @@ public sealed partial class BookshelfViewModel : ObservableObject
         AddToSeriesCommand.NotifyCanExecuteChanged();
         UnbindSeriesCommand.NotifyCanExecuteChanged();
         UnbindOpenedCommand.NotifyCanExecuteChanged();
+        FindCoverCommand.NotifyCanExecuteChanged();
         UndoMoveCommand.NotifyCanExecuteChanged();
     }
 
