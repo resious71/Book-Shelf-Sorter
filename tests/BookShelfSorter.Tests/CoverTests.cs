@@ -92,6 +92,18 @@ public sealed class CoverTests : IDisposable
     public async Task Epub_picture_inside_the_page_is_read() => Assert.Equal(Png, await Cover("책.epub",
         Epub("", Page, Spine, ("OEBPS/text/p.xhtml", Html($"<img src=\"data:image/png;base64,{Convert.ToBase64String(Png)}\"/>")))));
 
+    /// <summary>진짜 표지는 이름이 번호이고, 속표지의 이름이 cover2인 책.</summary>
+    [Fact]
+    public async Task Epub_cover_page_comes_before_a_title_page_named_cover() => Assert.Equal(Png, await Cover("책.epub",
+        Epub("", "<item id=\"etr_cover1001\" href=\"Text/cover1.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"etr_cover2001\" href=\"Images/cover2.jpg\" media-type=\"image/jpeg\"/><item id=\"n\" href=\"Images/003.png\" media-type=\"image/png\"/>",
+            "<spine><itemref idref=\"etr_cover1001\"/></spine>", ("OEBPS/Images/cover2.jpg", Other), ("OEBPS/Text/cover1.xhtml", Html("<img src=\"../Images/003.png\"/>")), ("OEBPS/Images/003.png", Png))));
+
+    /// <summary>표지 쪽에 그림이 없으면 이름이 표지인 그림을 쓴다.</summary>
+    [Fact]
+    public async Task Epub_cover_page_without_a_picture_falls_back_to_the_named_picture() => Assert.Equal(Png, await Cover("책.epub",
+        Epub("", "<item id=\"cover\" href=\"cover.xhtml\" media-type=\"application/xhtml+xml\"/><item id=\"i\" href=\"cover.png\" media-type=\"image/png\"/>",
+            "<spine><itemref idref=\"cover\"/></spine>", ("OEBPS/cover.xhtml", Html("제목")), ("OEBPS/cover.png", Png))));
+
     [Fact]
     public async Task Epub_guide_points_to_the_cover_page() => Assert.Equal(Png, await Cover("책.epub",
         Epub("", Page + "<item id=\"q\" href=\"q.xhtml\" media-type=\"application/xhtml+xml\"/>", Spine + "<guide><reference type=\"cover\" href=\"q.xhtml#x\"/></guide>",

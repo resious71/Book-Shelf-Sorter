@@ -55,15 +55,20 @@ internal static partial class EpubCover
             if (files.Find(folder, href) is { } file)
                 foreach (var data in Pictures(files, file)) yield return new(data);
 
+        var pages = All("itemref").Select(x => Value(x, "idref")).Take(FrontPages)
+            .Select(id => items.FirstOrDefault(x => x.Id == id)).Where(x => x.Href is not null)
+            .Select(x => (IsCover: IsCoverName(x.Id) || IsCoverName(Path.GetFileNameWithoutExtension(x.Href)), File: files.Find(folder, x.Href))).ToList();
+        // 첫 쪽이 표지면 거기 보이는 그림이 진짜 표지다. 이름이 cover2인 속표지를 먼저 고르지 않게 한다.
+        if (pages is [(true, { } front), ..])
+            foreach (var data in Pictures(files, front)) yield return new(data);
+
         var named = items.Where(x => IsCoverName(x.Id) || IsCoverName(Path.GetFileNameWithoutExtension(x.Href))).Select(x => files.Find(folder, x.Href)).OfType<ZipArchiveEntry>()
             .Concat(zip.Entries.Where(x => IsCoverName(Path.GetFileNameWithoutExtension(x.FullName))))
             .Distinct().OrderBy(x => CoverReader.IsImageName(x.FullName) ? 0 : 1);
         foreach (var file in named)
             foreach (var data in Pictures(files, file)) yield return new(data);
 
-        var pages = All("itemref").Select(x => Value(x, "idref")).Take(FrontPages)
-            .Select(id => items.FirstOrDefault(x => x.Id == id).Href is { } href ? files.Find(folder, href) : null).OfType<ZipArchiveEntry>();
-        foreach (var page in pages)
+        foreach (var page in pages.Select(x => x.File).OfType<ZipArchiveEntry>())
             foreach (var data in Pictures(files, page)) yield return new(data, IsGuess: true);
     }
 
